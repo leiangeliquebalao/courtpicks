@@ -239,19 +239,35 @@ let autoTrendCache={};
 let autoTrendBusy=false;
 function collectTeamLeaders(payload) {
   const found=new Map();
+  function athleteId(athlete) {
+    if(!athlete)return null;
+    if(typeof athlete==="string") {
+      const match=athlete.match(/\/athletes\/(\d+)/i);
+      return match?match[1]:null;
+    }
+    if(typeof athlete!=="object")return null;
+    if(athlete.id)return String(athlete.id);
+    const ref=athlete.$ref||athlete.ref;
+    if(typeof ref==="string") {
+      const match=ref.match(/\/athletes\/(\d+)/i);
+      if(match)return match[1];
+    }
+    return null;
+  }
   function walk(value,category="") {
     if(!value||typeof value!=="object")return;
     if(Array.isArray(value)){value.forEach(item=>walk(item,category));return;}
-    const nextCategory=value.name||value.displayName||value.abbreviation||category;
-    const athlete=value.athlete;
-    if(athlete&&athlete.id&&(athlete.displayName||athlete.fullName||athlete.name)) {
-      const id=String(athlete.id);
-      if(!found.has(id))found.set(id,{id,name:athlete.displayName||athlete.fullName||athlete.name,category:nextCategory||"Team leader"});
+    const nextCategory=value.displayName||value.name||value.abbreviation||category;
+    const id=athleteId(value.athlete);
+    if(id) {
+      const athlete=value.athlete;
+      const name=typeof athlete==="object"?(athlete.displayName||athlete.fullName||athlete.name):null;
+      if(!found.has(id))found.set(id,{id,name:name||("Player "+id),category:nextCategory||"Team leader"});
     }
     Object.values(value).forEach(child=>walk(child,nextCategory));
   }
   walk(payload);
-  return [...found.values()].slice(0,5);
+  return [...found.values()].slice(0,8);
 }
 async function runPool(items,limit,worker) {
   const results=new Array(items.length);let cursor=0;
@@ -301,7 +317,7 @@ async function scanSlateTrends() {
       });
     });
     const leadersByTeam=await runPool([...teamMap.entries()],5,async([id,name])=>{
-      const payload=await getJSON(ESPN_API+"/teams/"+encodeURIComponent(id)+"/leaders?season="+currentSeason());
+      const payload=await getJSON("https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/"+currentSeason()+"/types/2/teams/"+encodeURIComponent(id)+"/leaders?limit=100");
       return {name,players:collectTeamLeaders(payload)};
     });
     const candidates=new Map();
