@@ -471,6 +471,7 @@ async function loadRoster() {
   selectedPlayer=null;playerLogs=[];analyzedPick=null;
   $("#cp-analyze").disabled=true;$("#cp-add").disabled=true;
   select.disabled=true;select.innerHTML='<option value="">Loading roster…</option>';
+  const searchField=$("#cp-player-search");if(searchField){searchField.disabled=true;searchField.value="";}
   try {
     const data=await getJSON(ESPN_API+"/teams/"+encodeURIComponent(teamId)+"/roster");
     rosterPlayers=findPlayers(data);
