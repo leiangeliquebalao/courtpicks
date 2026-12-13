@@ -192,3 +192,8 @@ footer{font-size:10px}
 @media(max-width:1100px){.cpb-layout{grid-template-columns:minmax(0,1fr)}.cpb-slip-column{order:-1}}
 @media(max-width:760px){.cpb-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.cpb-filters input{grid-column:1/-1}}
 @media(max-width:600px){.cpb-board-column,.cpb-slip-column{padding:11px}.cpb-heading{flex-direction:column}.cpb-live-tag{align-self:flex-start}.cpb-prop-card{align-items:flex-start;flex-direction:column}.cpb-prop-actions{width:100%}.cpb-prop-actions button{flex:1}.cpb-datebar{gap:5px}.cpb-datebar label{font-size:8px;gap:4px}.cpb-datebar input{max-width:125px;padding:6px}.cpb-total strong{font-size:15px}}
+
+.cpb-group{margin:12px 0 16px}
+.cpb-group h4{display:flex;justify-content:space-between;align-items:center;margin:0 0 7px;padding:8px 10px;background:#202833;border:1px solid #34404c;border-radius:5px;color:#e8edf1;font:700 14px 'Barlow Condensed';letter-spacing:.4px}
+.cpb-group h4 span{font:600 9px Inter,Arial;color:#aab4be}
+@media(max-width:760px){.cpb-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.cpb-filters input{grid-column:1/-1}}
