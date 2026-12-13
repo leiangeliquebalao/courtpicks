@@ -758,3 +758,229 @@ function setupNavigation(){
   showPage(name,control);
  });
 }
+
+
+// --- Final data-integrity pass: robust ESPN log parsing and selectable samples ---
+function cpFlattenGamelog(payload) {
+  const labels = payload.labels || payload.statNames || payload.names || [];
+  const rows = [];
+  const addCollection = collection => {
+    if (Array.isArray(collection)) collection.forEach(item => {
+      if (item && typeof item === "object") rows.push(item);
+    });
+    else if (collection && typeof collection === "object") {
+      Object.entries(collection).forEach(([id, item]) => {
+        if (item && typeof item === "object") rows.push({ ...item, eventId: item.eventId || id });
+      });
+    }
+  };
+  addCollection(payload.events);
+  addCollection(payload.games);
+  addCollection(payload.gameLog);
+  (payload.seasonTypes || []).forEach(type => (type.categories || []).forEach(category => addCollection(category.events)));
+
+  const unique = new Map();
+  rows.forEach((game, index) => {
+    const stats = game.stats ?? game.statistics ?? game.values;
+    const row = { ...game };
+    if (Array.isArray(stats) && Array.isArray(labels)) {
+      labels.forEach((label, i) => { if (label) row[label] = stats[i]; });
+    } else if (stats && typeof stats === "object") {
+      Object.assign(row, stats);
+    }
+    const key = String(game.eventId || game.id || game.gameId || game.date || game.gameDate || index);
+    unique.set(key, row);
+  });
+
+  return [...unique.values()].sort((a, b) => {
+    const da = Date.parse(a.date || a.gameDate || a.eventDate || "");
+    const db = Date.parse(b.date || b.gameDate || b.eventDate || "");
+    if (Number.isFinite(da) && Number.isFinite(db)) return db - da;
+    return 0;
+  });
+}
+
+function cpStatValue(row, market) {
+  const obj = row.stats && typeof row.stats === "object" && !Array.isArray(row.stats)
+    ? { ...row, ...row.stats }
+    : row;
+  const keys = Object.keys(obj || {});
+  const get = names => {
+    for (const name of names) {
+      const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const key = keys.find(k => k.toLowerCase().replace(/[^a-z0-9]/g, "") === normalized);
+      if (key === undefined || obj[key] === null || obj[key] === undefined || obj[key] === "") continue;
+      const value = Number(obj[key]);
+      if (Number.isFinite(value)) return value;
+    }
+    return null;
+  };
+  if (market === "pra") {
+    const points = get(["points", "pts"]);
+    const rebounds = get(["rebounds", "reb", "totalRebounds"]);
+    const assists = get(["assists", "ast"]);
+    return points === null || rebounds === null || assists === null ? null : points + rebounds + assists;
+  }
+  const fields = {
+    points: ["points", "pts"],
+    rebounds: ["rebounds", "reb", "totalRebounds"],
+    assists: ["assists", "ast"],
+    threes: ["threePointFieldGoalsMade", "threePointersMade", "3pm", "3pt"]
+  };
+  return get(fields[market] || []);
+}
+
+function cpEnsureWindowControl() {
+  const form = $("#cp-research-tools .cp-form");
+  if (!form || $("#cp-window")) return;
+  const label = document.createElement("label");
+  label.textContent = "GAME SAMPLE";
+  const select = document.createElement("select");
+  select.id = "cp-window";
+  select.innerHTML = '<option value="5">Last 5 games</option><option value="10">Last 10 games</option><option value="20" selected>Last 20 games</option>';
+  label.appendChild(select);
+  form.appendChild(label);
+}
+
+function cpAnalyze() {
+  const market = $("#cp-market")?.value;
+  const lineText = $("#cp-line")?.value;
+  const line = Number(lineText);
+  if (!cpSelectedPlayer || !cpLastLog.length) {
+    $("#cp-analysis").innerHTML = '<p class="cp-hint">Load a player game log first.</p>';
+    return;
+  }
+  if (!lineText || !Number.isFinite(line)) {
+    $("#cp-analysis").innerHTML = '<p class="cp-hint">Enter the current prop line you want to research.</p>';
+    return;
+  }
+
+  const windowSize = Number($("#cp-window")?.value || 20);
+  const allValues = cpLastLog.map(row => cpStatValue(row, market)).filter(value => value !== null && Number.isFinite(value));
+  const sample = allValues.slice(0, windowSize);
+  if (sample.length < 3) {
+    $("#cp-analysis").innerHTML = '<p class="cp-hint">Only ' + sample.length + ' readable results were found. At least 3 are required; no missing stats were counted as zero.</p>';
+    return;
+  }
+
+  const over = sample.filter(value => value > line).length;
+  const under = sample.filter(value => value < line).length;
+  const pushes = sample.filter(value => value === line).length;
+  const decided = over + under;
+  const average = sample.reduce((sum, value) => sum + value, 0) / sample.length;
+  const sorted = [...sample].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  const overRate = decided ? over / decided * 100 : null;
+  const underRate = decided ? under / decided * 100 : null;
+  const marketLabel = $("#cp-market").selectedOptions[0]?.textContent || market;
+
+  cpAnalyzed = {
+    player: cpSelectedPlayer.name,
+    market: marketLabel,
+    line,
+    hitRate: overRate === null ? "—" : overRate.toFixed(1),
+    underRate: underRate === null ? "—" : underRate.toFixed(1),
+    average: average.toFixed(1),
+    median: median.toFixed(1),
+    pushes,
+    sample: sample.length,
+    window: windowSize,
+    result: "PENDING",
+    saved: new Date().toISOString()
+  };
+
+  $("#cp-analysis").innerHTML =
+    '<div class="cp-stats cp-stats-wide">' +
+      '<div><small>OVER</small><b>' + (overRate === null ? "—" : overRate.toFixed(1) + "%") + '</b><small>' + over + ' / ' + decided + ' decided</small></div>' +
+      '<div><small>UNDER</small><b>' + (underRate === null ? "—" : underRate.toFixed(1) + "%") + '</b><small>' + under + ' / ' + decided + ' decided</small></div>' +
+      '<div><small>AVERAGE</small><b>' + average.toFixed(1) + '</b><small>Sample mean</small></div>' +
+      '<div><small>MEDIAN</small><b>' + median.toFixed(1) + '</b><small>Middle result</small></div>' +
+      '<div><small>PUSHES</small><b>' + pushes + '</b><small>Exactly at line</small></div>' +
+    '</div>' +
+    '<p class="cp-hint">ESPN game log · ' + sample.length + ' of the latest ' + windowSize + ' readable games. Over/under rates exclude pushes. This is historical description, not a prediction. Verify player availability, role, minutes and the live market line.</p>';
+  $("#cp-add").disabled = false;
+}
+
+function cpSave() {
+  try {
+    localStorage.setItem("courtpicks_slip", JSON.stringify(cpSlip));
+    localStorage.setItem("courtpicks_history", JSON.stringify(cpHistory));
+  } catch (error) {
+    console.warn("CourtPicks local save unavailable:", error);
+  }
+}
+
+function cpRenderSlip() {
+  const el = $("#cp-slip");
+  if (!el) return;
+  el.innerHTML = cpSlip.length ? cpSlip.map((item, index) =>
+    '<div class="cp-leg"><div><b>' + cpEscape(item.player) + '</b><small>' +
+    cpEscape(item.market) + ' ' + cpEscape(item.line) + ' · Over ' +
+    cpEscape(item.hitRate) + '% / Under ' + cpEscape(item.underRate ?? "—") +
+    '% · Last ' + cpEscape(item.sample) + ' games</small></div>' +
+    '<button class="cp-remove" data-cp-remove="' + index + '">REMOVE</button></div>'
+  ).join("") : '<div class="cp-hint">No selections yet. Analyze a player prop to add it here.</div>';
+  el.querySelectorAll("[data-cp-remove]").forEach(button => {
+    button.onclick = () => {
+      cpSlip.splice(Number(button.dataset.cpRemove), 1);
+      cpSave();
+      cpRenderSlip();
+    };
+  });
+}
+
+function cpRenderHistory() {
+  const el = $("#cp-history");
+  if (!el) return;
+  const wins = cpHistory.filter(item => item.result === "WIN").length;
+  const losses = cpHistory.filter(item => item.result === "LOSS").length;
+  const pushes = cpHistory.filter(item => item.result === "PUSH").length;
+  const settled = wins + losses;
+  const cards = $("#tracker .record-grid");
+  if (cards) {
+    const values = [wins, losses, pushes, settled ? (wins / settled * 100).toFixed(1) + "%" : "—"];
+    cards.querySelectorAll("b").forEach((node, index) => { node.textContent = values[index]; });
+  }
+  const badge = $("#tracker .section-title .status");
+  if (badge) badge.textContent = cpHistory.length + " SAVED";
+  el.innerHTML = cpHistory.length ? cpHistory.map((item, index) =>
+    '<div class="cp-leg"><div><b>' + cpEscape(item.player) + ' · ' + cpEscape(item.market) + ' ' + cpEscape(item.line) +
+    '</b><small>Over ' + cpEscape(item.hitRate) + '% · Under ' + cpEscape(item.underRate ?? "—") +
+    '% · ' + cpEscape(item.sample) + ' games · ' + new Date(item.saved).toLocaleDateString() +
+    '</small></div><select data-cp-result="' + index + '"><option value="PENDING">PENDING</option><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="PUSH">PUSH</option></select></div>'
+  ).join("") : '<div class="cp-hint">No saved picks yet.</div>';
+  el.querySelectorAll("[data-cp-result]").forEach(select => {
+    select.value = cpHistory[Number(select.dataset.cpResult)].result || "PENDING";
+    select.onchange = () => {
+      cpHistory[Number(select.dataset.cpResult)].result = select.value;
+      cpSave();
+      cpRenderHistory();
+    };
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (!Array.isArray(cpSlip)) cpSlip = [];
+  if (!Array.isArray(cpHistory)) cpHistory = [];
+  cpEnsureWindowControl();
+  const team = $("#cp-team");
+  if (team) team.addEventListener("change", () => {
+    cpSelectedPlayer = null;
+    cpLastLog = [];
+    if ($("#cp-analyze")) $("#cp-analyze").disabled = true;
+    if ($("#cp-add")) $("#cp-add").disabled = true;
+    if ($("#cp-analysis")) $("#cp-analysis").innerHTML = '<p class="cp-hint">Choose a player from the selected team.</p>';
+  });
+  $("#cp-window")?.addEventListener("change", () => {
+    if ($("#cp-add")) $("#cp-add").disabled = true;
+    cpAnalyzed = null;
+  });
+  $("#cp-market")?.addEventListener("change", () => {
+    if ($("#cp-add")) $("#cp-add").disabled = true;
+    cpAnalyzed = null;
+  });
+  cpRenderSlip();
+  cpRenderHistory();
+});
+
