@@ -343,17 +343,36 @@ async function scanSlateTrends() {
     const playerList=[...candidates.values()];
     if(!playerList.length) throw new Error("ESPN returned no readable team leaders for the selected games. The schedule is available, but player trends could not be loaded.");
     await runPool(playerList.filter(player=>!player.name),6,async player=>{
+      const extractName=payload=>{
+        const queue=[payload];let checked=0;
+        while(queue.length&&checked++<100){
+          const value=queue.shift();
+          if(!value||typeof value!=="object")continue;
+          const name=value.displayName||value.fullName||value.shortName;
+          if(typeof name==="string"&&name.trim()&&name.toLowerCase()!=="athlete")return name.trim();
+          if(value.athlete&&typeof value.athlete==="object")queue.unshift(value.athlete);
+          Object.values(value).forEach(child=>{if(child&&typeof child==="object")queue.push(child);});
+        }
+        return null;
+      };
       try {
         const athlete=await getJSON(ESPN_API+"/athletes/"+encodeURIComponent(player.id));
-        player.name=athlete.athlete?.displayName||athlete.athlete?.fullName||athlete.displayName||athlete.fullName||athlete.name||null;
-      } catch(error) { console.warn("Could not resolve ESPN athlete name",player.id,error); }
-      if(!player.name)player.name="Unknown player";
+        player.name=extractName(athlete);
+      } catch(error) { console.warn("ESPN site athlete lookup failed",player.id,error); }
+      if(!player.name) {
+        try {
+          const athlete=await getJSON("https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/"+encodeURIComponent(player.id)+"?lang=en&region=us");
+          player.name=extractName(athlete);
+        } catch(error) { console.warn("ESPN core athlete lookup failed",player.id,error); }
+      }
       return player;
     });
-    autoTrendCache[scanDate]={loading:true,message:"Checking recent game logs for "+playerList.length+" team leaders…"};
+    const namedPlayers=playerList.filter(player=>player.name);
+    if(!namedPlayers.length)throw new Error("ESPN returned player IDs, but athlete names could not be resolved. Try scanning again later.");
+    autoTrendCache[scanDate]={loading:true,message:"Checking recent game logs for "+namedPlayers.length+" named team leaders…"};
     renderAutoTrends();
     const marketDefs=[["points","Points"],["rebounds","Rebounds"],["assists","Assists"],["threes","3-pointers"],["pra","PRA"]];
-    const scanned=await runPool(playerList,6,async player=>{
+    const scanned=await runPool(namedPlayers,6,async player=>{
       const payload=await getJSON(ESPN_WEB_API+"/athletes/"+encodeURIComponent(player.id)+"/gamelog?season="+currentSeason());
       const logs=flattenGameLog(payload),trends=[];
       marketDefs.forEach(([market,marketLabel])=>{
