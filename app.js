@@ -561,7 +561,7 @@ function cpAddResearchUI() {
   if(!$("#cp-slip")) { const p=$("#parlay"); if(p){const a=document.createElement("article");a.className="panel cp-extra";a.innerHTML='<div class="panel-head"><div><small>YOUR SELECTIONS</small><h3>Research slip</h3></div><button class="text-btn" id="cp-clear-slip">CLEAR</button></div><div id="cp-slip"></div><p class="cp-hint">Research planner only. No bets are placed and sportsbook odds are not available here.</p>';p.prepend(a);} }
   if(!$("#cp-history")) { const p=$("#tracker"); if(p){const a=document.createElement("article");a.className="panel cp-extra";a.innerHTML='<div class="panel-head"><div><small>LOCAL HISTORY</small><h3>Saved research picks</h3></div><button class="text-btn" id="cp-clear-history">CLEAR HISTORY</button></div><div id="cp-history"></div><p class="cp-hint">Saved in this browser only. Mark results after games finish.</p>';p.appendChild(a);} }
 }
-let cpPlayerRows=[], cpSelectedPlayer=null, cpLastLog=[], cpAnalyzed=null;
+let cpPlayerRows=[], cpSelectedPlayer=null, cpLastLog=[];
 function cpEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function cpJson(url){const response=await fetch(url);if(!response.ok)throw new Error("Provider returned HTTP "+response.status);return response.json();}
 function cpSeasonYear(){const year=Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",year:"numeric"}).format(new Date()));const month=Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",month:"numeric"}).format(new Date()));return month>=7?year:year-1;}
