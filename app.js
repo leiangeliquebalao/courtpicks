@@ -302,12 +302,20 @@ async function scanSlateTrends() {
   const area=$("#cp-auto-trends"),button=$("#cp-scan-trends");
   if(!area||!button)return;
   const scanDate=selectedDate;
-  const events=scheduleCache.filter(event=>getPHTDate(event.date)===scanDate);
-  if(!events.length) {area.innerHTML='<p class="cp-hint">Walang NBA games sa '+escapeHTML(formatDate(scanDate))+' PHT. Pumili ng ibang date.</p>';return;}
   autoTrendBusy=true;button.disabled=true;button.textContent="SCANNING…";
-  autoTrendCache[scanDate]={loading:true,message:"Loading team leaders for "+events.length+" scheduled games…"};
+  autoTrendCache[scanDate]={loading:true,message:"Refreshing the selected PHT game schedule…"};
   renderAutoTrends();
   try {
+    const freshEvents=await fetchGamesForDate(scanDate);
+    if(scanDate===selectedDate)scheduleCache=freshEvents;
+    const events=freshEvents.filter(event=>getPHTDate(event.date)===scanDate);
+    if(!events.length) {
+      autoTrendCache[scanDate]={loading:false,rows:[],playerCount:0,updated:new Date().toISOString()};
+      area.innerHTML='<p class="cp-hint">Walang NBA games sa '+escapeHTML(formatDate(scanDate))+' PHT. Pumili ng ibang date.</p>';
+      return;
+    }
+    autoTrendCache[scanDate]={loading:true,message:"Loading team leaders for "+events.length+" scheduled games…"};
+    renderAutoTrends();
     const teamMap=new Map();
     events.forEach(event=>{
       const pair=getTeams(event);
