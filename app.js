@@ -1109,12 +1109,12 @@ function cpScheduleControlStyles() {
   const style = document.createElement("style");
   style.id = "cp-date-control-styles";
   style.textContent = `
-    .cp-date-control{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;background:#11151b;border:1px solid #292f39;border-radius:10px}
-    .cp-date-control label{display:flex;align-items:center;gap:10px;color:#aeb6c2;font-size:9px;font-weight:800;letter-spacing:1px}
-    .cp-date-input{background:#0b0f13;color:#f4f6f8;border:1px solid #394452;border-radius:6px;padding:9px 10px;font:600 12px Inter,Arial,sans-serif;color-scheme:dark}
-    .cp-date-step,.cp-date-today{background:#202833;color:#f4f6f8;border:1px solid #394452;border-radius:6px;padding:8px 12px;cursor:pointer;font-weight:800}
-    .cp-date-step{font-size:17px;line-height:1}
-    .cp-date-today{font-size:9px;letter-spacing:.7px}
+    .cp-date-control{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px;padding:7px 9px;background:#11151b;border:1px solid #292f39;border-radius:8px}
+    .cp-date-control label{display:flex;align-items:center;gap:7px;color:#aeb6c2;font-size:8px;font-weight:800;letter-spacing:.7px}
+    .cp-date-input{background:#0b0f13;color:#f4f6f8;border:1px solid #394452;border-radius:5px;padding:6px 7px;font:600 11px Inter,Arial,sans-serif;color-scheme:dark}
+    .cp-date-step,.cp-date-today{background:#202833;color:#f4f6f8;border:1px solid #394452;border-radius:5px;padding:6px 9px;cursor:pointer;font-weight:800}
+    .cp-date-step{font-size:14px;line-height:1}
+    .cp-date-today{font-size:8px;letter-spacing:.5px}
     .cp-date-step:hover,.cp-date-today:hover{border-color:#f28a35;color:#ffad65}
     @media(max-width:520px){.cp-date-control label{width:100%;justify-content:space-between}.cp-date-input{flex:1;min-width:0}}
   `;
