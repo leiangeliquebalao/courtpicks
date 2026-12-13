@@ -375,3 +375,83 @@ document.addEventListener("DOMContentLoaded", () => {
   // Refresh the schedule every five minutes.
   setInterval(loadGames, 5 * 60 * 1000);
 });
+
+
+// --- CourtPicks PHT schedule correction and safe research helpers ---
+async function fetchNBAGames() {
+  const target = dateInZone(new Date(), PHT);
+  const shift = (key, amount) => {
+    const d = new Date(key + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() + amount);
+    return d.toISOString().slice(0, 10);
+  };
+  const keys = [shift(target, -1), target, shift(target, 1)];
+  const batches = await Promise.all(keys.map(async key => {
+    const response = await fetch(NBA_API + "?dates=" + key.replaceAll("-", "") + "&limit=100");
+    if (!response.ok) throw new Error("Unable to load NBA schedule (" + response.status + ").");
+    const data = await response.json();
+    return data.events || [];
+  }));
+  const unique = new Map();
+  batches.flat().forEach(event => { if (event.id) unique.set(event.id, event); });
+  return [...unique.values()]
+    .filter(event => getPHTGameDate(event.date) === target)
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+
+function prepareGameAreas() {
+  let home = $("#home-games");
+  let matchups = $("#matchup-games");
+  const homePanel = $("#home .content-grid .panel:last-child");
+  const matchupPage = $("#matchups");
+  if (!home && homePanel) {
+    home = document.createElement("div");
+    home.id = "home-games";
+    homePanel.appendChild(home);
+  }
+  if (!matchups && matchupPage) {
+    matchups = document.createElement("div");
+    matchups.id = "matchup-games";
+    matchupPage.appendChild(matchups);
+  }
+  return { home, matchups };
+}
+
+function displayGames(events) {
+  const areas = prepareGameAreas();
+  const cards = events.length
+    ? events.map(createGameCard).join("")
+    : '<div class="cp-empty">No NBA games scheduled for this Philippine date.</div>';
+  if (areas.home) areas.home.innerHTML = cards;
+  if (areas.matchups) areas.matchups.innerHTML = cards;
+  updateGameDateLabel(events);
+  updateGameCount(events.length);
+  const homeEmpty = $("#home .content-grid .panel:last-child .empty");
+  if (homeEmpty) homeEmpty.remove();
+  const matchNotice = $("#matchups .notice");
+  if (matchNotice) matchNotice.remove();
+  const status = $(".sidebar-note strong");
+  if (status) status.textContent = "SCHEDULE CONNECTED";
+  const note = $(".sidebar-note p");
+  if (note) note.textContent = "NBA schedule and game times are displayed in Philippine Time (Asia/Manila).";
+  const labels = document.querySelectorAll(".section-title .status");
+  labels.forEach(el => {
+    if (el.textContent.includes("SCHEDULE") || el.textContent.includes("AWAITING")) el.textContent = "PHT SCHEDULE";
+  });
+}
+
+async function loadGames() {
+  addGameStyles();
+  const areas = prepareGameAreas();
+  if (areas.home) areas.home.innerHTML = '<div class="cp-loading">Loading NBA games in Philippine Time…</div>';
+  if (areas.matchups) areas.matchups.innerHTML = '<div class="cp-loading">Loading NBA games in Philippine Time…</div>';
+  try {
+    const events = await fetchNBAGames();
+    displayGames(events);
+  } catch (error) {
+    console.error("CourtPicks schedule error:", error);
+    const message = '<div class="cp-error">NBA schedule feed is temporarily unavailable. No games or picks have been fabricated.</div>';
+    if (areas.home) areas.home.innerHTML = message;
+    if (areas.matchups) areas.matchups.innerHTML = message;
+  }
+}
