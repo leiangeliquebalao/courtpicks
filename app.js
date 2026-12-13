@@ -497,7 +497,6 @@ function cpRenderSlip(){
  const el=$("#cp-slip");if(!el)return;
  el.innerHTML=cpSlip.length?cpSlip.map((x,i)=>'<div class="cp-leg"><div><b>'+x.player+'</b><small>'+x.market+' '+x.line+' · '+x.hitRate+'% sample hit rate / '+x.sample+' games</small></div><button class="cp-remove" data-cp-remove="'+i+'">REMOVE</button></div>').join(""):'<div class="cp-hint">No selections yet. Analyze a prop to add it here.</div>';
  el.querySelectorAll("[data-cp-remove]").forEach(b=>b.onclick=()=>{cpSlip.splice(Number(b.dataset.cpRemove),1);cpSave();cpRenderSlip();});
- $("#cp-clear-slip")?.addEventListener("click",()=>{cpSlip=[];cpSave();cpRenderSlip();},{once:true});
 }
 function cpRenderHistory(){
  const el=$("#cp-history");if(!el)return;
@@ -507,7 +506,6 @@ function cpRenderHistory(){
  const badge=$("#tracker .section-title .status");if(badge)badge.textContent=cpHistory.length+" SAVED";
  el.innerHTML=cpHistory.length?cpHistory.map((x,i)=>'<div class="cp-leg"><div><b>'+x.player+' · '+x.market+' '+x.line+'</b><small>'+x.hitRate+'% sample hit rate · '+new Date(x.saved).toLocaleDateString()+'</small></div><select data-cp-result="'+i+'"><option value="PENDING">PENDING</option><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="PUSH">PUSH</option></select></div>').join(""):'<div class="cp-hint">No saved picks yet.</div>';
  el.querySelectorAll("[data-cp-result]").forEach(s=>{s.value=cpHistory[Number(s.dataset.cpResult)].result;s.onchange=()=>{cpHistory[Number(s.dataset.cpResult)].result=s.value;cpSave();cpRenderHistory();};});
- $("#cp-clear-history")?.addEventListener("click",()=>{if(confirm("Clear all locally saved pick history?")){cpHistory=[];cpSave();cpRenderHistory();}},{once:true});
 }
 function cpAnalyze(){
  const player=$("#cp-player").value.trim(),market=$("#cp-market").value,line=Number($("#cp-line").value);
