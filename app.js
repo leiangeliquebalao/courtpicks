@@ -1002,3 +1002,140 @@ document.addEventListener("DOMContentLoaded", () => {
   cpRenderHistory();
 });
 
+
+// --- CourtPicks: selectable NBA schedule date (Philippine Time) ---
+let cpScheduleDate = dateInZone(new Date(), PHT);
+let cpScheduleRequest = 0;
+
+function cpShiftDate(dateKey, amount) {
+  const date = new Date(dateKey + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
+}
+
+function cpDateControlMarkup() {
+  return '<div class="cp-date-control">' +
+    '<button type="button" class="cp-date-step" data-cp-date-step="-1" aria-label="Previous day">‹</button>' +
+    '<label>VIEW GAMES FOR <input type="date" class="cp-date-input" value="' + cpScheduleDate + '"></label>' +
+    '<button type="button" class="cp-date-step" data-cp-date-step="1" aria-label="Next day">›</button>' +
+    '<button type="button" class="cp-date-today">TODAY</button>' +
+    '</div>';
+}
+
+function cpEnsureDateControls() {
+  const targets = [
+    { area: $("#home-games"), id: "cp-date-home" },
+    { area: $("#picks-games"), id: "cp-date-picks" },
+    { area: $("#matchup-games"), id: "cp-date-matchups" }
+  ];
+  targets.forEach(({ area, id }) => {
+    if (!area || $("#" + id)) return;
+    const control = document.createElement("div");
+    control.id = id;
+    control.innerHTML = cpDateControlMarkup();
+    area.parentNode.insertBefore(control, area);
+  });
+  cpSyncDateControls();
+}
+
+function cpSyncDateControls() {
+  document.querySelectorAll(".cp-date-input").forEach(input => {
+    input.value = cpScheduleDate;
+  });
+}
+
+async function cpFetchGamesForDate(dateKey) {
+  const keys = [cpShiftDate(dateKey, -1), dateKey, cpShiftDate(dateKey, 1)];
+  const batches = await Promise.all(keys.map(async key => {
+    const response = await fetch(NBA_API + "?dates=" + key.replaceAll("-", "") + "&limit=100");
+    if (!response.ok) throw new Error("Unable to load NBA schedule (" + response.status + ").");
+    const data = await response.json();
+    return data.events || [];
+  }));
+  const unique = new Map();
+  batches.flat().forEach(event => {
+    if (event.id && getPHTGameDate(event.date) === dateKey) unique.set(event.id, event);
+  });
+  return [...unique.values()].sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+
+function cpSetScheduleDate(dateKey) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
+  cpScheduleDate = dateKey;
+  cpSyncDateControls();
+  cpLoadSelectedDate();
+}
+
+async function cpLoadSelectedDate() {
+  cpEnsureDateControls();
+  const requestId = ++cpScheduleRequest;
+  const areas = prepareGameAreas();
+  const picksArea = $("#picks-games");
+  const loading = '<div class="cp-loading">Loading NBA games for ' + formatDate(cpScheduleDate) + ' (PHT)…</div>';
+  [areas.home, areas.matchups, picksArea].filter(Boolean).forEach(area => {
+    area.innerHTML = loading;
+  });
+  try {
+    const events = await cpFetchGamesForDate(cpScheduleDate);
+    if (requestId !== cpScheduleRequest) return;
+    cpScheduleCache = events;
+    const cards = events.length
+      ? events.map(createGameCard).join("")
+      : '<div class="cp-empty">No NBA games scheduled for ' + formatDate(cpScheduleDate) + ' (PHT).</div>';
+    [areas.home, areas.matchups, picksArea].filter(Boolean).forEach(area => {
+      area.innerHTML = cards;
+    });
+    const dateElement = $("#date");
+    if (dateElement) dateElement.textContent = formatDate(cpScheduleDate) + " PHT";
+    updateGameCount(events.length);
+    const status = $(".sidebar-note strong");
+    if (status) status.textContent = "SCHEDULE CONNECTED";
+  } catch (error) {
+    if (requestId !== cpScheduleRequest) return;
+    console.error("CourtPicks schedule error:", error);
+    const message = '<div class="cp-error">NBA schedule feed is temporarily unavailable. Please try again.</div>';
+    [areas.home, areas.matchups, picksArea].filter(Boolean).forEach(area => {
+      area.innerHTML = message;
+    });
+  }
+}
+
+function loadGames() {
+  cpLoadSelectedDate();
+}
+
+function cpScheduleControlStyles() {
+  if ($("#cp-date-control-styles")) return;
+  const style = document.createElement("style");
+  style.id = "cp-date-control-styles";
+  style.textContent = `
+    .cp-date-control{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;background:#11151b;border:1px solid #292f39;border-radius:10px}
+    .cp-date-control label{display:flex;align-items:center;gap:10px;color:#aeb6c2;font-size:9px;font-weight:800;letter-spacing:1px}
+    .cp-date-input{background:#0b0f13;color:#f4f6f8;border:1px solid #394452;border-radius:6px;padding:9px 10px;font:600 12px Inter,Arial,sans-serif;color-scheme:dark}
+    .cp-date-step,.cp-date-today{background:#202833;color:#f4f6f8;border:1px solid #394452;border-radius:6px;padding:8px 12px;cursor:pointer;font-weight:800}
+    .cp-date-step{font-size:17px;line-height:1}
+    .cp-date-today{font-size:9px;letter-spacing:.7px}
+    .cp-date-step:hover,.cp-date-today:hover{border-color:#f28a35;color:#ffad65}
+    @media(max-width:520px){.cp-date-control label{width:100%;justify-content:space-between}.cp-date-input{flex:1;min-width:0}}
+  `;
+  document.head.appendChild(style);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  cpScheduleControlStyles();
+  cpEnsureDateControls();
+  cpLoadSelectedDate();
+  document.addEventListener("change", event => {
+    if (event.target.matches(".cp-date-input")) cpSetScheduleDate(event.target.value);
+  });
+  document.addEventListener("click", event => {
+    const step = event.target.closest("[data-cp-date-step]");
+    if (step) {
+      cpSetScheduleDate(cpShiftDate(cpScheduleDate, Number(step.dataset.cpDateStep)));
+      return;
+    }
+    if (event.target.closest(".cp-date-today")) {
+      cpSetScheduleDate(dateInZone(new Date(), PHT));
+    }
+  });
+});
