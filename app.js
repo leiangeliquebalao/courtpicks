@@ -672,3 +672,25 @@ function cpRenderHistory(){
  el.innerHTML=cpHistory.length?cpHistory.map((x,i)=>'<div class="cp-leg"><div><b>'+cpEscape(x.player)+' · '+cpEscape(x.market)+' '+cpEscape(x.line)+'</b><small>'+cpEscape(x.hitRate)+'% sample hit rate · '+new Date(x.saved).toLocaleDateString()+'</small></div><select data-cp-result="'+i+'"><option value="PENDING">PENDING</option><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="PUSH">PUSH</option></select></div>').join(""):'<div class="cp-hint">No saved picks yet.</div>';
  el.querySelectorAll("[data-cp-result]").forEach(s=>{s.value=cpHistory[Number(s.dataset.cpResult)].result;s.onchange=()=>{cpHistory[Number(s.dataset.cpResult)].result=s.value;cpSave();cpRenderHistory();};});
 }
+
+
+// Final UI polish and tolerate ESPN's object-keyed game-log event collections.
+(function cpResearchPolish(){
+ const style=document.createElement("style");
+ style.id="cp-research-polish";
+ style.textContent='.cp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.cp-form label{display:grid;gap:7px;color:#8995a1;font-size:9px;letter-spacing:1px}.cp-form input,.cp-form select{width:100%;min-width:0;background:#0b0f13;border:1px solid #303b46;color:#f4f6f8;padding:10px;border-radius:5px;font:10px Inter,Arial,sans-serif}.cp-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}.cp-actions button{cursor:pointer}.cp-actions button:disabled{opacity:.45;cursor:not-allowed}.cp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:14px}.cp-stats>div{background:#171e25;border:1px solid #28313b;border-radius:6px;padding:12px}.cp-stats small,.cp-stats b{display:block}.cp-stats small{font-size:8px;color:#8995a1}.cp-stats b{font:800 22px "Barlow Condensed";margin:7px 0}.cp-hint{font-size:10px;color:#8995a1;line-height:1.7}.cp-leg{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;background:#171e25;border:1px solid #28313b;border-radius:6px;margin:8px 0}.cp-leg b,.cp-leg small{display:block}.cp-leg small{font-size:9px;color:#8995a1;letter-spacing:0;margin-top:4px}.cp-leg select{background:#0b0f13;border:1px solid #303b46;color:#f4f6f8;padding:7px;border-radius:5px}.cp-remove{border:0;background:none;color:#ff9879;font-size:9px;cursor:pointer}@media(max-width:680px){.cp-form,.cp-stats{grid-template-columns:1fr}.cp-leg{align-items:flex-start;flex-direction:column}}';
+ if(!document.getElementById(style.id))document.head.appendChild(style);
+})();
+const cpOldFlatten=cpFlattenGamelog;
+cpFlattenGamelog=function(payload){
+ const normalized={...payload};
+ const extra=[];
+ (payload.seasonTypes||[]).forEach(type=>(type.categories||[]).forEach(category=>{
+  const events=category.events;
+  if(events&&typeof events==="object"&&!Array.isArray(events))Object.entries(events).forEach(([id,event])=>extra.push({...event,eventId:event.eventId||id}));
+ }));
+ const base=cpOldFlatten(normalized);
+ const merged=new Map(base.map((row,i)=>[String(row.eventId||row.id||row.gameDate||i),row]));
+ extra.forEach((row,i)=>merged.set(String(row.eventId||row.id||row.gameDate||("extra-"+i)),row));
+ return [...merged.values()];
+};
