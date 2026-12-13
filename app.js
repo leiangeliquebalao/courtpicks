@@ -154,9 +154,12 @@ async function fetchGamesForDate(dateKey) {
     return data.events || [];
   }));
   const failed=settled.filter(result=>result.status==="rejected");
-  if(failed.length) console.warn("CourtPicks schedule: one or more adjacent-date requests failed.",failed.map(result=>result.reason));
-  const results=settled.filter(result=>result.status==="fulfilled").flatMap(result=>result.value);
-  if(!results.length) throw new Error("All ESPN schedule requests failed.");
+  if(failed.length) {
+    console.warn("CourtPicks schedule: one or more adjacent-date requests failed.",failed.map(result=>result.reason));
+    throw new Error("ESPN returned an incomplete schedule response. Refusing to display a potentially incomplete game slate.");
+  }
+  const results=settled.flatMap(result=>result.value);
+  if(!results.length) throw new Error("ESPN returned no schedule data.");
   const unique=new Map();
   results.flat().forEach(event=>{
     if (event.id && event.date && getPHTDate(event.date)===dateKey) unique.set(event.id,event);
