@@ -541,3 +541,122 @@ function updateGameCount(count) {
   const picks=$("#picks-games");
   if(picks)picks.innerHTML=count?games.map(createGameCard).join(""):'<div class="cp-empty">No games listed for this Philippine date.</div>';
 }
+
+
+// --- Live ESPN player-data research (unofficial public endpoints; gracefully optional) ---
+function cpAddResearchUI() {
+  const props=$("#props");
+  if(props && !$("#cp-research-tools")) {
+    const panel=document.createElement("article"); panel.className="panel cp-extra"; panel.id="cp-research-tools";
+    panel.innerHTML='<div class="panel-head"><div><small>LIVE PLAYER GAME LOGS</small><h3>Analyze a real player prop</h3></div><span class="tiny-tag">ESPN DATA</span></div>'+
+      '<div class="cp-form"><label>TEAM<select id="cp-team"><option value="">Loading NBA teams…</option></select></label>'+
+      '<label>PLAYER<select id="cp-player-select" disabled><option value="">Choose team first</option></select></label>'+
+      '<label>STAT / MARKET<select id="cp-market"><option value="points">Points</option><option value="rebounds">Rebounds</option><option value="assists">Assists</option><option value="threes">3-pointers made</option><option value="pra">PRA</option></select></label>'+
+      '<label>PROP LINE<input id="cp-line" type="number" step="0.5" placeholder="e.g. 24.5"></label></div>'+
+      '<div class="cp-actions"><button class="cta" id="cp-load-player">LOAD PLAYER GAME LOG</button><button class="cp-secondary" id="cp-analyze" disabled>ANALYZE PROP</button><button class="cp-secondary" id="cp-add" disabled>ADD TO SLIP & TRACK</button></div>'+
+      '<div id="cp-analysis" aria-live="polite"><p class="cp-hint">Choose a team and player to retrieve available ESPN game logs. Enter a current market line; CourtPicks does not invent sportsbook odds.</p></div>';
+    props.appendChild(panel);
+  }
+  if(!$("#cp-pick-note") && $("#picks")) {
+    const p=document.createElement("div"); p.className="panel cp-extra"; p.id="cp-pick-note";
+    p.innerHTML='<div class="panel-head"><div><small>DAILY PICKS</small><h3>Research-first recommendations</h3></div></div><p class="cp-hint">The schedule is live. Automated picks remain gated until current prop lines, recent player logs, minutes/role context and player availability can all be verified. No fake odds or made-up picks.</p>';
+    $("#picks").appendChild(p);
+  }
+  if(!$("#cp-slip")) { const p=$("#parlay"); if(p){const a=document.createElement("article");a.className="panel cp-extra";a.innerHTML='<div class="panel-head"><div><small>YOUR SELECTIONS</small><h3>Research slip</h3></div><button class="text-btn" id="cp-clear-slip">CLEAR</button></div><div id="cp-slip"></div><p class="cp-hint">Research planner only. No bets are placed and sportsbook odds are not available here.</p>';p.prepend(a);} }
+  if(!$("#cp-history")) { const p=$("#tracker"); if(p){const a=document.createElement("article");a.className="panel cp-extra";a.innerHTML='<div class="panel-head"><div><small>LOCAL HISTORY</small><h3>Saved research picks</h3></div><button class="text-btn" id="cp-clear-history">CLEAR HISTORY</button></div><div id="cp-history"></div><p class="cp-hint">Saved in this browser only. Mark results after games finish.</p>';p.appendChild(a);} }
+}
+let cpPlayerRows=[], cpSelectedPlayer=null, cpLastLog=[], cpAnalyzed=null;
+function cpEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function cpJson(url){const response=await fetch(url);if(!response.ok)throw new Error("Provider returned HTTP "+response.status);return response.json();}
+function cpSeasonYear(){const year=Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",year:"numeric"}).format(new Date()));const month=Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",month:"numeric"}).format(new Date()));return month>=7?year:year-1;}
+async function cpLoadTeams(){
+ const select=$("#cp-team");if(!select)return;
+ try{
+  const data=await cpJson("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams?limit=100");
+  const teams=(data.sports||[]).flatMap(s=>s.leagues||[]).flatMap(l=>l.teams||[]).map(x=>x.team||x).filter(t=>t.id&&t.displayName);
+  if(!teams.length)throw new Error("No teams in response");
+  select.innerHTML='<option value="">Select NBA team</option>'+teams.sort((a,b)=>a.displayName.localeCompare(b.displayName)).map(t=>'<option value="'+cpEscape(t.id)+'">'+cpEscape(t.displayName)+'</option>').join("");
+ }catch(error){select.innerHTML='<option value="">Team feed unavailable</option>';console.warn("CourtPicks teams:",error);}
+}
+function cpFindPlayers(root){
+ const found=[],seen=new Set();
+ function walk(value){
+  if(!value||typeof value!=="object")return;
+  if(Array.isArray(value)){value.forEach(walk);return;}
+  const id=value.id,name=value.displayName||value.fullName||value.name;
+  if(id&&name&&/^\d+$/.test(String(id))&&!seen.has(String(id))&&(value.position||value.jersey||value.headshot||value.links||value.team)){
+   seen.add(String(id));found.push({id:String(id),name:String(name),position:value.position?.abbreviation||value.position?.name||""});
+  }
+  Object.values(value).forEach(walk);
+ }
+ walk(root);return found;
+}
+async function cpLoadRoster(){
+ const team=$("#cp-team")?.value,select=$("#cp-player-select");if(!team||!select)return;
+ select.disabled=true;select.innerHTML="<option>Loading roster…</option>";cpSelectedPlayer=null;cpLastLog=[];
+ try{
+  const data=await cpJson("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/"+encodeURIComponent(team)+"/roster");
+  cpPlayerRows=cpFindPlayers(data);if(!cpPlayerRows.length)throw new Error("Roster did not contain recognizable player entries");
+  select.innerHTML='<option value="">Select player</option>'+cpPlayerRows.sort((a,b)=>a.name.localeCompare(b.name)).map(p=>'<option value="'+cpEscape(p.id)+'">'+cpEscape(p.name)+(p.position?" · "+cpEscape(p.position):"")+'</option>').join("");
+  select.disabled=false;
+ }catch(error){select.innerHTML='<option value="">Roster unavailable</option>';$("#cp-analysis").innerHTML='<p class="cp-hint">Could not load the roster. Try again later.</p>';console.warn("CourtPicks roster:",error);}
+}
+function cpFlattenGamelog(payload){
+ const labels=payload.labels||payload.statNames||payload.names||[],raw=[];
+ const add=x=>{if(x&&typeof x==="object")raw.push(x);};
+ if(Array.isArray(payload.events))payload.events.forEach(add);
+ else if(payload.events&&typeof payload.events==="object")Object.entries(payload.events).forEach(([id,x])=>add({...x,eventId:x.eventId||id}));
+ if(Array.isArray(payload.games))payload.games.forEach(add);
+ if(Array.isArray(payload.gameLog))payload.gameLog.forEach(add);
+ (payload.seasonTypes||[]).forEach(type=>(type.categories||[]).forEach(category=>(category.events||[]).forEach(add)));
+ const unique=new Map();
+ raw.forEach(game=>{
+  const id=String(game.eventId||game.id||game.gameId||game.date||game.gameDate||unique.size);
+  let row={...game};const stats=game.stats||game.statistics;
+  if(Array.isArray(stats)&&labels.length)labels.forEach((label,i)=>row[label]=stats[i]);
+  if(stats&&typeof stats==="object"&&!Array.isArray(stats))row={...row,...stats};
+  unique.set(id,row);
+ });
+ return [...unique.values()];
+}
+function cpStatValue(row,market){
+ const obj=row.stats&&typeof row.stats==="object"&&!Array.isArray(row.stats)?{...row,...row.stats}:row;
+ const keys=Object.keys(obj||{});
+ const get=names=>{for(const name of names){const key=keys.find(k=>k.toLowerCase().replace(/[^a-z0-9]/g,"")===name.toLowerCase().replace(/[^a-z0-9]/g,""));if(key!==undefined&&obj[key]!==""&&Number.isFinite(Number(obj[key])))return Number(obj[key]);}return null;};
+ if(market==="pra"){const p=get(["points","pts"]),r=get(["rebounds","reb"]),a=get(["assists","ast"]);return p===null||r===null||a===null?null:p+r+a;}
+ const map={points:["points","pts"],rebounds:["rebounds","reb","totalRebounds"],assists:["assists","ast"],threes:["threePointFieldGoalsMade","threePointersMade","3pm","3pt"]};
+ return get(map[market]||[]);
+}
+async function cpLoadPlayerLog(){
+ const id=$("#cp-player-select")?.value;if(!id){$("#cp-analysis").innerHTML='<p class="cp-hint">Choose a player first.</p>';return;}
+ $("#cp-analysis").innerHTML='<p class="cp-hint">Loading ESPN player game log…</p>';
+ try{
+  const season=cpSeasonYear(),url="https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/"+encodeURIComponent(id)+"/gamelog?season="+season;
+  const data=await cpJson(url);cpLastLog=cpFlattenGamelog(data);
+  if(!cpLastLog.length)throw new Error("No readable game log");
+  cpSelectedPlayer=cpPlayerRows.find(p=>p.id===id)||{id,name:"Selected player"};
+  $("#cp-analysis").innerHTML='<p class="cp-hint">Loaded '+cpLastLog.length+' game-log entries for '+cpEscape(cpSelectedPlayer.name)+'. Enter a market line and analyze.</p>';
+  $("#cp-analyze").disabled=false;
+ }catch(error){cpLastLog=[];$("#cp-analyze").disabled=true;$("#cp-analysis").innerHTML='<p class="cp-hint">No readable game log returned. ESPN may have changed its response or this player may not have current-season entries.</p>';console.warn("CourtPicks gamelog:",error);}
+}
+function cpAnalyze(){
+ const market=$("#cp-market").value,line=Number($("#cp-line").value);
+ if(!cpSelectedPlayer||!cpLastLog.length){$("#cp-analysis").innerHTML='<p class="cp-hint">Load a player game log first.</p>';return;}
+ if(!$("#cp-line").value||!Number.isFinite(line)){$("#cp-analysis").innerHTML='<p class="cp-hint">Enter the current prop line you want to research.</p>';return;}
+ const sample=cpLastLog.map(row=>cpStatValue(row,market)).filter(v=>v!==null&&Number.isFinite(v)).slice(0,20);
+ if(sample.length<3){$("#cp-analysis").innerHTML='<p class="cp-hint">Not enough readable stats for this market. No substitute or invented stats were used.</p>';return;}
+ const wins=sample.filter(v=>v>line).length,losses=sample.filter(v=>v<line).length,pushes=sample.filter(v=>v===line).length,avg=sample.reduce((a,b)=>a+b,0)/sample.length,rate=wins+losses?wins/(wins+losses)*100:null;
+ cpAnalyzed={player:cpSelectedPlayer.name,market:$("#cp-market").selectedOptions[0].textContent,line,hitRate:rate===null?"—":rate.toFixed(1),sample:sample.length};
+ $("#cp-analysis").innerHTML='<div class="cp-stats"><div><small>OVER HIT RATE</small><b>'+(rate===null?"—":rate.toFixed(1)+"%")+'</b><small>'+wins+' wins / '+losses+' losses</small></div><div><small>AVERAGE</small><b>'+avg.toFixed(1)+'</b><small>Last '+sample.length+' logged games</small></div><div><small>PUSHES</small><b>'+pushes+'</b><small>Exactly at line</small></div></div><p class="cp-hint">Source: ESPN player game log · '+cpSeasonYear()+' season. Hit rate excludes pushes. Historical frequency is not a prediction. Check minutes, role, injury status and current line.</p>';
+ $("#cp-add").disabled=false;
+}
+document.addEventListener("DOMContentLoaded",()=>{
+ cpLoadTeams();
+ $("#cp-team")?.addEventListener("change",cpLoadRoster);
+ $("#cp-player-select")?.addEventListener("change",()=>{cpSelectedPlayer=null;cpLastLog=[];$("#cp-analyze").disabled=true;$("#cp-add").disabled=true;});
+ $("#cp-load-player")?.addEventListener("click",cpLoadPlayerLog);
+ $("#cp-analyze")?.addEventListener("click",cpAnalyze);
+ $("#cp-add")?.addEventListener("click",()=>{if(!cpAnalyzed)return;const item={...cpAnalyzed,result:"PENDING",saved:new Date().toISOString()};cpSlip.push(item);cpHistory.push(item);cpSave();cpRenderSlip();cpRenderHistory();$("#cp-add").disabled=true;});
+ $("#cp-clear-slip")?.addEventListener("click",()=>{cpSlip=[];cpSave();cpRenderSlip();});
+ $("#cp-clear-history")?.addEventListener("click",()=>{if(confirm("Clear all locally saved pick history?")){cpHistory=[];cpSave();cpRenderHistory();}});
+});
