@@ -285,10 +285,11 @@ async function scanSlateTrends() {
   if(autoTrendBusy)return;
   const area=$("#cp-auto-trends"),button=$("#cp-scan-trends");
   if(!area||!button)return;
-  const events=scheduleCache.filter(event=>getPHTDate(event.date)===selectedDate);
-  if(!events.length) {area.innerHTML='<p class="cp-hint">Walang NBA games sa '+escapeHTML(formatDate(selectedDate))+' PHT. Pumili ng ibang date.</p>';return;}
+  const scanDate=selectedDate;
+  const events=scheduleCache.filter(event=>getPHTDate(event.date)===scanDate);
+  if(!events.length) {area.innerHTML='<p class="cp-hint">Walang NBA games sa '+escapeHTML(formatDate(scanDate))+' PHT. Pumili ng ibang date.</p>';return;}
   autoTrendBusy=true;button.disabled=true;button.textContent="SCANNING…";
-  autoTrendCache[selectedDate]={loading:true,message:"Loading team leaders for "+events.length+" scheduled games…"};
+  autoTrendCache[scanDate]={loading:true,message:"Loading team leaders for "+events.length+" scheduled games…"};
   renderAutoTrends();
   try {
     const teamMap=new Map();
@@ -308,7 +309,7 @@ async function scanSlateTrends() {
       if(!candidates.has(player.id))candidates.set(player.id,{...player,team:team.name});
     }));
     const playerList=[...candidates.values()];
-    autoTrendCache[selectedDate]={loading:true,message:"Checking recent game logs for "+playerList.length+" team leaders…"};
+    autoTrendCache[scanDate]={loading:true,message:"Checking recent game logs for "+playerList.length+" team leaders…"};
     renderAutoTrends();
     const marketDefs=[["points","Points"],["rebounds","Rebounds"],["assists","Assists"],["threes","3-pointers"],["pra","PRA"]];
     const scanned=await runPool(playerList,6,async player=>{
@@ -326,12 +327,12 @@ async function scanSlateTrends() {
       return trends;
     });
     const rows=scanned.filter(Boolean).flat().sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
-    autoTrendCache[selectedDate]={loading:false,rows,playerCount:playerList.length,updated:new Date().toISOString()};
+    autoTrendCache[scanDate]={loading:false,rows,playerCount:playerList.length,updated:new Date().toISOString()};
     renderAutoTrends();
   } catch(error) {
     console.warn("CourtPicks automatic trend scan:",error);
-    autoTrendCache[selectedDate]={loading:false,rows:[],playerCount:0,updated:new Date().toISOString()};
-    area.innerHTML='<p class="cp-hint">Hindi available ang ESPN leaders/game-log feed ngayon. Walang picks na ginawa. Pakisubukan ulit mamaya.</p>';
+    autoTrendCache[scanDate]={loading:false,rows:[],playerCount:0,updated:new Date().toISOString()};
+    renderAutoTrends();
   } finally {
     autoTrendBusy=false;button.disabled=false;button.textContent="SCAN PLAYER TRENDS";
   }
