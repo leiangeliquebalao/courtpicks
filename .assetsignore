@@ -1,0 +1,19 @@
+# Keep repository and deployment internals out of public static assets
+.git
+.git/**
+**/.git/**
+.wrangler
+.wrangler/**
+**/.wrangler/**
+.github
+.github/**
+**/.github/**
+node_modules
+node_modules/**
+**/node_modules/**
+README.md
+wrangler.toml
+.gitignore
+.assetsignore
+.dev.vars
+.dev.vars.*
