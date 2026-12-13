@@ -293,14 +293,16 @@ async function loadRoster() {
 function flattenGameLog(payload) {
   const rows=[];
   function addCollection(collection,labels=[]) {
-    const entries=Array.isArray(collection)?collection:Object.values(collection||{});
-    entries.forEach((game,index)=>{
+    const entries=Array.isArray(collection)
+      ? collection.map((game,index)=>[String(index),game])
+      : Object.entries(collection||{});
+    entries.forEach(([key,game])=>{
       if(!game||typeof game!=="object")return;
       const row={...game};
       const stats=game.stats ?? game.statistics ?? game.values;
       if(Array.isArray(stats))labels.forEach((label,i)=>{if(label)row[label]=stats[i];});
       else if(stats && typeof stats==="object")Object.assign(row,stats);
-      if(!row.eventId && !row.id && !row.gameId)row.eventId=String(index);
+      if(!row.eventId && !row.id && !row.gameId)row.eventId=String(key);
       rows.push(row);
     });
   }
