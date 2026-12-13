@@ -106,9 +106,9 @@ function addScheduleStyles() {
     '.cp-date-control{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0 0 8px;padding:5px 7px;background:#11151b;border:1px solid #292f39;border-radius:7px}' +
     '.cp-date-control label{display:flex;align-items:center;gap:6px;color:#aeb6c2;font-size:10px;font-weight:800;letter-spacing:.5px}' +
     '.cp-date-input{background:#0b0f13;color:#f4f6f8;border:1px solid #394452;border-radius:4px;padding:6px 8px;font:600 12px Inter,Arial,sans-serif;color-scheme:dark;max-width:145px}' +
-    '.cp-date-step,.cp-date-today{background:#202833;color:#f4f6f8;border:1px solid #394452;border-radius:4px;padding:4px 7px;cursor:pointer;font-weight:800}' +
-    '.cp-date-step{font-size:13px;line-height:1}.cp-date-today{font-size:10px;letter-spacing:.4px}' +
-    '.cp-date-step:hover,.cp-date-today:hover{border-color:#f28a35;color:#ffad65}' +
+    '.cp-date-step,.cp-date-search{background:#202833;color:#f4f6f8;border:1px solid #394452;border-radius:4px;padding:4px 7px;cursor:pointer;font-weight:800}' +
+    '.cp-date-step{font-size:13px;line-height:1}.cp-date-search{font-size:10px;letter-spacing:.4px}' +
+    '.cp-date-step:hover,.cp-date-search:hover{border-color:#f28a35;color:#ffad65}' +
     '.cp-game-card{padding:10px 12px!important;margin-bottom:8px!important;border-radius:9px!important}' +
     '.cp-game-top,.cp-game-bottom{font-size:11px!important;margin-bottom:7px!important;gap:6px!important}' +
     '.cp-team-row{padding:5px 0!important;gap:8px!important}' +
@@ -136,7 +136,7 @@ function ensureScheduleAreas() {
   return {home,matchups,picks};
 }
 function dateControlHTML() {
-  return '<div class="cp-date-control"><button type="button" class="cp-date-step" data-cp-date-step="-1" aria-label="Previous day">‹</button><label>GAMES DATE <input type="date" class="cp-date-input" value="' + selectedDate + '"></label><button type="button" class="cp-date-step" data-cp-date-step="1" aria-label="Next day">›</button><button type="button" class="cp-date-today">TODAY</button></div>';
+  return '<div class="cp-date-control"><button type="button" class="cp-date-step" data-cp-date-step="-1" aria-label="Previous day">‹</button><label>GAMES DATE <input type="date" class="cp-date-input" value="' + selectedDate + '"></label><button type="button" class="cp-date-step" data-cp-date-step="1" aria-label="Next day">›</button><button type="button" class="cp-date-search">SEARCH</button></div>';
 }
 function ensureDateControls() {
   const areas=ensureScheduleAreas();
@@ -203,7 +203,7 @@ function setScheduleDate(value) {
   const parsed=new Date(value+"T12:00:00Z");
   if(!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10)!==value)return;
   selectedDate=value;
-  $("#cp-date-input-placeholder").forEach(input=>input.value=value);
+  $(".cp-date-input").forEach(input=>input.value=value);
   renderBestPicks();
   renderAutoTrends();
   loadSelectedDate();
@@ -269,7 +269,7 @@ function collectTeamLeaders(payload) {
     if(id) {
       const athlete=value.athlete;
       const name=typeof athlete==="object"?(athlete.displayName||athlete.fullName||athlete.name):null;
-      if(!found.has(id))found.set(id,{id,name:name||("Player "+id),category:nextCategory||"Team leader"});
+      if(!found.has(id))found.set(id,{id,name:name||null,category:nextCategory||"Team leader"});
     }
     Object.values(value).forEach(child=>walk(child,nextCategory));
   }
@@ -342,6 +342,14 @@ async function scanSlateTrends() {
     }));
     const playerList=[...candidates.values()];
     if(!playerList.length) throw new Error("ESPN returned no readable team leaders for the selected games. The schedule is available, but player trends could not be loaded.");
+    await runPool(playerList.filter(player=>!player.name),6,async player=>{
+      try {
+        const athlete=await getJSON(ESPN_API+"/athletes/"+encodeURIComponent(player.id));
+        player.name=athlete.athlete?.displayName||athlete.athlete?.fullName||athlete.displayName||athlete.fullName||athlete.name||null;
+      } catch(error) { console.warn("Could not resolve ESPN athlete name",player.id,error); }
+      if(!player.name)player.name="Unknown player";
+      return player;
+    });
     autoTrendCache[scanDate]={loading:true,message:"Checking recent game logs for "+playerList.length+" team leaders…"};
     renderAutoTrends();
     const marketDefs=[["points","Points"],["rebounds","Rebounds"],["assists","Assists"],["threes","3-pointers"],["pra","PRA"]];
@@ -639,12 +647,13 @@ document.addEventListener("DOMContentLoaded",()=>{
   ensureDateControls();
   renderBestPicks();
   renderAutoTrends();
-  $("#cp-date-input-placeholder").forEach(input=>input.value=selectedDate);
+  $(".cp-date-input").forEach(input=>input.value=selectedDate);
   document.addEventListener("change",event=>{if(event.target.matches(".cp-date-input"))setScheduleDate(event.target.value);});
   document.addEventListener("click",event=>{
     const step=event.target.closest("[data-cp-date-step]");
     if(step){setScheduleDate(shiftDate(selectedDate,Number(step.dataset.cpDateStep)));return;}
-    if(event.target.closest(".cp-date-today"))setScheduleDate(dateInZone(new Date(),PHT));
+    const search=event.target.closest(".cp-date-search");
+    if(search){const control=search.closest(".cp-date-control");const input=control?.querySelector(".cp-date-input");if(input?.value)setScheduleDate(input.value);}
   });
   loadTeams();
   loadSelectedDate();
