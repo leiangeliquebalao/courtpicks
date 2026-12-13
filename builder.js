@@ -24,7 +24,7 @@
     if(!area)return;
     let rows=currentProps();
     if(searchText) rows=rows.filter(item=>(item.player+" "+item.market).toLowerCase().includes(searchText));
-    if(marketFilter!=="all") rows=rows.filter(item=>String(item.market).toLowerCase()===marketFilter);
+    if(marketFilter!=="all") rows=rows.filter(item=>String(item.market).toLowerCase().includes(marketFilter));
     if(hitFilter) rows=rows.filter(item=>Math.max(rates(item).over,rates(item).under)>=hitFilter);
     rows.sort((a,b)=>{
       if(sortMode==="sample")return Number(b.sample)-Number(a.sample);
