@@ -532,3 +532,14 @@ document.addEventListener("DOMContentLoaded",()=>{
  $("#cp-clear-history")?.addEventListener("click",()=>{if(confirm("Clear all locally saved pick history?")){cpHistory=[];cpSave();cpRenderHistory();}});
  cpRenderSlip();cpRenderHistory();
 });
+
+
+// Keep all schedule counters and the Picks page synchronized with the Manila-day slate.
+function updateGameCount(count) {
+  const targets=["#games-today","#gamesToday","#today-games-count","[data-games-count]"];
+  targets.forEach(selector=>document.querySelectorAll(selector).forEach(el=>el.textContent=String(count)));
+  const metric=$("#home .metric-grid .metric:nth-child(2)");
+  if(metric){const value=metric.querySelector("b");const note=metric.querySelector("span");if(value)value.textContent=String(count);if(note)note.textContent="Games on the Philippine calendar date";}
+  const picks=$("#picks-games");
+  if(picks)picks.innerHTML=count?games.map(createGameCard).join(""):'<div class="cp-empty">No games listed for this Philippine date.</div>';
+}
