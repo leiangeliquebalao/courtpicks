@@ -23,7 +23,16 @@ NBA schedule, player-prop research, parlay planning, and pick tracking.
 
 ## Deployment
 
-This repository contains a static HTML/CSS/JavaScript site. The current repository does not include a Cloudflare deployment workflow or Wrangler configuration. A GitHub commit alone therefore does **not** prove that the public Workers site has been redeployed. Deploy the updated repository contents through the Cloudflare Workers/Assets project configured for this site.
+The repository now includes `wrangler.toml` and a GitHub Actions workflow at `.github/workflows/deploy.yml`. It deploys the static site to the Cloudflare Worker named `courtpicks` whenever files are pushed to `main`, or when the workflow is started manually.
+
+Before the first deployment, add these two GitHub repository Actions secrets under **Settings → Secrets and variables → Actions**:
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to edit Workers Scripts and read the account.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID that owns the `courtpicks` Worker.
+
+Then open **Actions → Deploy CourtPicks to Cloudflare Workers → Run workflow**. A successful green run is the confirmation that deployment completed. The public `workers.dev` URL is not considered updated until that run succeeds.
+
+This project is a static HTML/CSS/JavaScript site. No server-side database or account system is included.
 
 ## Development
 
