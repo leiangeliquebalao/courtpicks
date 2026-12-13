@@ -8,8 +8,8 @@ NBA schedule, player-prop research, parlay planning, and pick tracking.
 - Schedule is refreshed every five minutes.
 - Overview, Today's Picks, and Matchups use the same Philippine-calendar slate.
 - Player research loads team rosters and player game logs from ESPN's public, undocumented endpoints when available.
-- Prop research calculates last-20-game average, over hit rate, and pushes for Points, Rebounds, Assists, 3-pointers made, and PRA.
-- Hit rate excludes pushes from the denominator.
+- Prop research supports last 5, 10, or 20 readable games and calculates over/under hit rates, average, median, and pushes for Points, Rebounds, Assists, 3-pointers made, and PRA.
+- Over/under hit rates exclude pushes from the denominator; missing or unreadable stats are not treated as zero.
 - Parlay slip and pick history are saved in the current browser with localStorage.
 - Pick outcomes can be marked Pending, Win, Loss, or Push.
 
