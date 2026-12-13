@@ -402,7 +402,7 @@ function ensureResearchPanels() {
   if(!$("#cp-research-tools") && $("#props")) {
     const panel=document.createElement("article");panel.className="panel cp-extra";panel.id="cp-research-tools";
     panel.innerHTML='<div class="panel-head"><div><small>LIVE PLAYER GAME LOGS</small><h3>Analyze a real player prop</h3></div><span class="tiny-tag">ESPN DATA</span></div>' +
-      '<div class="cp-form"><label>TEAM<select id="cp-team"><option value="">Loading NBA teams…</option></select></label><label>SEARCH PLAYER<input id="cp-player-search" type="search" placeholder="Type player name…" disabled></label><label>PLAYER<select id="cp-player-select" disabled><option value="">Choose team first</option></select></label><label>STAT / MARKET<select id="cp-market"><option value="points">Points</option><option value="rebounds">Rebounds</option><option value="assists">Assists</option><option value="threes">3-pointers made</option><option value="pra">PRA</option></select></label><label>PROP LINE<input id="cp-line" type="number" step="0.5" min="0" placeholder="e.g. 24.5"></label><label>GAME SAMPLE<select id="cp-window"><option value="5">Last 5 games</option><option value="10">Last 10 games</option><option value="20" selected>Last 20 games</option></select></label></div>' +
+      '<div class="cp-form"><label>TEAM<select id="cp-team"><option value="">Loading NBA teams…</option></select></label><label>SEARCH PLAYER<input id="cp-player-search" type="search" placeholder="Type player name…" disabled></label><label>PLAYER<select id="cp-player-select" disabled><option value="">Choose team first</option></select></label><label>STAT / MARKET<select id="cp-market"><option value="points">Points</option><option value="rebounds">Rebounds</option><option value="assists">Assists</option><option value="threes">3-pointers made</option><option value="pra">PRA</option></select></label><label>PICK SIDE<select id="cp-side"><option value="OVER">Over</option><option value="UNDER">Under</option></select></label><label>PROP LINE<input id="cp-line" type="number" step="0.5" min="0" placeholder="e.g. 24.5"></label><label>GAME SAMPLE<select id="cp-window"><option value="5">Last 5 games</option><option value="10">Last 10 games</option><option value="20" selected>Last 20 games</option></select></label></div>' +
       '<div class="cp-actions"><button class="cta" id="cp-load-player" type="button">LOAD PLAYER GAME LOG</button><button class="cp-secondary" id="cp-analyze" type="button" disabled>ANALYZE PROP</button><button class="cp-secondary" id="cp-add" type="button" disabled>ADD TO SLIP & TRACK</button></div>' +
       '<div id="cp-analysis" aria-live="polite"><p class="cp-hint">Choose a team and player, load the available ESPN game log, then enter a market line.</p></div>';
     $("#props").appendChild(panel);
@@ -618,7 +618,10 @@ function renderHistory() {
 }
 function addPickToSlip() {
   if(!analyzedPick)return;
-  const item={...analyzedPick,id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7)};
+  const duplicate=slip.some(item=>item.player===analyzedPick.player&&item.market===analyzedPick.market&&String(item.line)===String(analyzedPick.line));
+  if(duplicate){$("#cp-analysis").insertAdjacentHTML("beforeend",'<p class="cp-hint">This player and market are already in your parlay slip.</p>');return;}
+  const side=$("#cp-side")?.value||"OVER";
+  const item={...analyzedPick,side,americanOdds:"",id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7)};
   slip.push(item);history.push({...item});
   saveResearch();renderSlip();renderHistory();
   $("#cp-add").disabled=true;
