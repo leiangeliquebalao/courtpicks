@@ -195,7 +195,8 @@ function setScheduleDate(value) {
   const parsed=new Date(value+"T12:00:00Z");
   if(!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10)!==value)return;
   selectedDate=value;
-  $$(".cp-date-input").forEach(input=>input.value=value);
+  $(".cp-date-input").forEach(input=>input.value=value);
+  renderBestPicks();
   loadSelectedDate();
 }
 
@@ -212,9 +213,24 @@ let slip=readStorage("courtpicks_slip",[]);
 let history=readStorage("courtpicks_history",[]);
 if(!Array.isArray(slip))slip=[];
 if(!Array.isArray(history))history=[];
+let bestPicks=readStorage("courtpicks_best_picks",[]);
+if(!Array.isArray(bestPicks))bestPicks=[];
 function saveResearch() {
   try {localStorage.setItem("courtpicks_slip",JSON.stringify(slip));localStorage.setItem("courtpicks_history",JSON.stringify(history));}
   catch(error){console.warn("CourtPicks local storage unavailable:",error);}
+}
+function saveBestPick(pick) {
+  const entry={...pick,id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),slateDate:selectedDate};
+  bestPicks=[entry,...bestPicks.filter(item=>!(item.player===entry.player&&item.market===entry.market&&item.line===entry.line&&item.slateDate===entry.slateDate))].slice(0,80);
+  try{localStorage.setItem("courtpicks_best_picks",JSON.stringify(bestPicks));}catch(error){console.warn("CourtPicks best picks storage:",error);}
+  renderBestPicks();
+}
+function renderBestPicks() {
+  const area=$("#cp-best-picks");if(!area)return;
+  const ranked=bestPicks.filter(item=>item.slateDate===selectedDate&&Number(item.sample)>=5&&Math.max(Number(item.hitRate)||0,Number(item.underRate)||0)>=55)
+    .map(item=>({...item,lean:(Number(item.hitRate)||0)>=(Number(item.underRate)||0)?"OVER":"UNDER",rate:Math.max(Number(item.hitRate)||0,Number(item.underRate)||0)}))
+    .sort((a,b)=>(b.rate-50)*Math.sqrt(b.sample)-(a.rate-50)*Math.sqrt(a.sample));
+  area.innerHTML=ranked.length?ranked.slice(0,12).map((item,index)=>'<div class="cp-best-row"><div class="cp-best-rank">#'+(index+1)+'</div><div class="cp-best-main"><b>'+escapeHTML(item.player)+'</b><small>'+escapeHTML(item.market)+' '+escapeHTML(item.line)+' · '+escapeHTML(item.sample)+' games · Avg '+escapeHTML(item.average)+' / Median '+escapeHTML(item.median)+'</small></div><div class="cp-best-signal '+item.lean.toLowerCase()+'"><b>'+item.lean+'</b><strong>'+item.rate.toFixed(1)+'%</strong></div></div>').join(""):'<div class="cp-hint">Wala pang qualifying research para sa '+escapeHTML(formatDate(selectedDate))+' PHT. Mag-analyze muna ng player prop sa Player Props; lalabas dito ang historical trends na may hindi bababa sa 5 games at 55% hit rate.</div>';
 }
 function ensureResearchPanels() {
   if(!$("#cp-research-tools") && $("#props")) {
@@ -227,7 +243,7 @@ function ensureResearchPanels() {
   }
   if(!$("#cp-pick-note") && $("#picks")) {
     const panel=document.createElement("article");panel.className="panel cp-extra";panel.id="cp-pick-note";
-    panel.innerHTML='<div class="panel-head"><div><small>DAILY PICKS</small><h3>Research-first picks</h3></div><span class="tiny-tag">NO FAKE ODDS</span></div><p class="cp-hint">CourtPicks does not invent picks, lines, odds, injuries or player availability. Use the verified game slate and compare a current market line with real player game logs before adding a selection.</p><button class="cta" type="button" data-go="props">OPEN PLAYER PROP RESEARCH →</button>';
+    panel.innerHTML='<div class="panel-head"><div><small>BEST PICKS · HISTORICAL SIGNALS</small><h3>Best Picks for Selected Date</h3></div><span class="tiny-tag">DATA-RANKED</span></div><p class="cp-hint">Ranked from your researched player props for the selected PHT date. A trend is shown only with at least 5 readable games and a 55%+ historical hit rate. These are historical signals, not guaranteed predictions.</p><div id="cp-best-picks"></div><button class="cta" type="button" data-go="props">RESEARCH PLAYER PROPS →</button>';
     $("#picks").appendChild(panel);
   }
   if(!$("#cp-slip")) {
@@ -398,6 +414,7 @@ function analyzeProp() {
   const underRate=decided?under/decided*100:null;
   const marketLabel=$("#cp-market").selectedOptions[0]?.textContent||market;
   analyzedPick={player:selectedPlayer.name,market:marketLabel,line,hitRate:overRate===null?"—":overRate.toFixed(1),underRate:underRate===null?"—":underRate.toFixed(1),average:average.toFixed(1),median:median.toFixed(1),pushes,sample:sample.length,window:windowSize,result:"PENDING",saved:new Date().toISOString()};
+  saveBestPick(analyzedPick);
   $("#cp-analysis").innerHTML='<div class="cp-stats cp-stats-wide"><div><small>OVER</small><b>'+(overRate===null?"—":overRate.toFixed(1)+"%")+'</b><small>'+over+' / '+decided+' decided</small></div><div><small>UNDER</small><b>'+(underRate===null?"—":underRate.toFixed(1)+"%")+'</b><small>'+under+' / '+decided+' decided</small></div><div><small>AVERAGE</small><b>'+average.toFixed(1)+'</b><small>Sample mean</small></div><div><small>MEDIAN</small><b>'+median.toFixed(1)+'</b><small>Middle result</small></div><div><small>PUSHES</small><b>'+pushes+'</b><small>Exactly at line</small></div></div><p class="cp-hint">ESPN game log · '+sample.length+' of the latest '+windowSize+' readable games. Over/under rates exclude pushes. Historical results are not predictions. Verify player availability, role, minutes and the current market line.</p>';
   $("#cp-add").disabled=false;
 }
@@ -429,6 +446,7 @@ function addResearchStyles() {
   if($("#cp-research-styles"))return;
   const style=document.createElement("style");style.id="cp-research-styles";
   style.textContent=
+    '.cp-best-row{display:flex;align-items:center;gap:11px;padding:11px;margin:7px 0;background:#171e25;border:1px solid #28313b;border-radius:7px}.cp-best-rank{font:800 17px "Barlow Condensed";color:#ff9a60;min-width:24px}.cp-best-main{min-width:0;flex:1}.cp-best-main b,.cp-best-main small{display:block}.cp-best-main b{font-size:14px}.cp-best-main small{font-size:11px;color:#aab4be;letter-spacing:0;line-height:1.5;margin-top:3px}.cp-best-signal{text-align:right;min-width:65px}.cp-best-signal b,.cp-best-signal strong{display:block}.cp-best-signal b{font-size:10px;letter-spacing:.8px}.cp-best-signal strong{font:800 19px "Barlow Condensed"}.cp-best-signal.over{color:#8bdcaa}.cp-best-signal.under{color:#ffad75}' +
     '.cp-extra{margin-top:14px}.cp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}' +
     '.cp-form label{display:grid;gap:6px;color:#aab4be;font-size:11px;letter-spacing:.8px}' +
     '.cp-form input,.cp-form select,.cp-leg select{width:100%;min-width:0;background:#0b0f13;border:1px solid #303b46;color:#f4f6f8;padding:9px;border-radius:5px;font:12px Inter,Arial,sans-serif}' +
@@ -474,7 +492,8 @@ document.addEventListener("DOMContentLoaded",()=>{
   renderSlip();
   renderHistory();
   ensureDateControls();
-  $$(".cp-date-input").forEach(input=>input.value=selectedDate);
+  renderBestPicks();
+  $(".cp-date-input").forEach(input=>input.value=selectedDate);
   document.addEventListener("change",event=>{if(event.target.matches(".cp-date-input"))setScheduleDate(event.target.value);});
   document.addEventListener("click",event=>{
     const step=event.target.closest("[data-cp-date-step]");
