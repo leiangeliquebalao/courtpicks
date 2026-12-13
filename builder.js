@@ -71,10 +71,19 @@
       area.innerHTML='<div class="cpb-empty"><strong>No analyzed props for '+safe(formatDate(selectedDate))+' PHT.</strong><p>To add real selections, open Player Props, choose a team and player, load the ESPN game log, enter the actual market line, then analyze it. The board never creates player names or sportsbook lines.</p><button class="cta" type="button" data-go="props">OPEN PLAYER PROPS <span>→</span></button></div>';
       return;
     }
-    area.innerHTML=rows.map(item=>{
+    const card=item=>{
       const over=rate(item,"OVER"),under=rate(item,"UNDER");
       return '<article class="cpb-prop-card"><div class="cpb-prop-main"><div class="cpb-prop-title"><strong>'+safe(item.player)+'</strong><span>'+safe(item.team||"NBA")+(item.opponent?" vs "+safe(item.opponent):"")+'</span></div><div class="cpb-prop-line">'+safe(item.market)+' <b>'+safe(item.line)+'</b></div><div class="cpb-prop-meta"><span>'+safe(item.sample)+' games</span><span>Avg '+safe(item.average??"—")+'</span><span>Median '+safe(item.median??"—")+'</span></div></div><div class="cpb-prop-actions"><button type="button" data-cpb-add="'+item._index+'" data-side="OVER" '+(over===null?"disabled":"")+'><b>OVER</b><strong>'+(over===null?"—":over.toFixed(1)+"%")+'</strong></button><button type="button" data-cpb-add="'+item._index+'" data-side="UNDER" '+(under===null?"disabled":"")+'><b>UNDER</b><strong>'+(under===null?"—":under.toFixed(1)+"%")+'</strong></button></div></article>';
-    }).join("");
+    };
+    if(group==="none")area.innerHTML=rows.map(card).join("");
+    else{
+      const buckets=new Map();
+      rows.forEach(item=>{
+        const key=group==="game"?(item.team&&item.opponent?item.team+" vs "+item.opponent:"Game not linked"):group==="team"?(item.team||"Team not listed"):item.market;
+        buckets.set(key,[...(buckets.get(key)||[]),item]);
+      });
+      area.innerHTML=[...buckets.entries()].map(([name,items])=>'<section class="cpb-group"><h4>'+safe(name)+' <span>'+items.length+'</span></h4>'+items.map(card).join("")+'</section>').join("");
+    }
   }
   function americanToDecimal(value){
     const odds=number(value);
@@ -129,7 +138,7 @@
     panel.innerHTML=
       '<div class="cpb-board-column"><div class="cpb-heading"><div><small>NBA PLAYER PROP RESEARCH</small><h3>Build your parlay</h3><p>Browse only props analyzed from readable ESPN player game logs. Add your real sportsbook odds manually for a payout estimate.</p></div><span class="cpb-live-tag">VERIFIED PLAYER LOGS</span></div>'+
       '<div class="cpb-datebar"><button type="button" class="cpb-date-arrow" data-cpb-date="-1" aria-label="Previous date">‹</button><label>GAME DATE (PHT)<input type="date" id="cpb-date" value="'+safe(selectedDate)+'"></label><button type="button" class="cpb-date-arrow" data-cpb-date="1" aria-label="Next date">›</button><button type="button" id="cpb-date-today">TODAY</button></div>'+
-      '<div class="cpb-filters"><input id="cpb-search" type="search" placeholder="Search player, team, market…"><select id="cpb-game"><option value="all">All games</option></select><select id="cpb-market"><option value="all">All markets</option></select><select id="cpb-team"><option value="all">All teams</option></select><select id="cpb-hit"><option value="0">Any hit rate</option><option value="55">55%+</option><option value="65">65%+</option><option value="75">75%+</option></select><select id="cpb-sort"><option value="rate">Best hit rate</option><option value="sample">Largest sample</option><option value="average">Highest average</option><option value="player">Player A–Z</option></select></div>'+
+      '<div class="cpb-filters"><input id="cpb-search" type="search" placeholder="Search player, team, market…"><select id="cpb-game"><option value="all">All games</option></select><select id="cpb-market"><option value="all">All markets</option></select><select id="cpb-team"><option value="all">All teams</option></select><select id="cpb-hit"><option value="0">Any hit rate</option><option value="55">55%+</option><option value="65">65%+</option><option value="75">75%+</option></select><select id="cpb-sort"><option value="rate">Best hit rate</option><option value="sample">Largest sample</option><option value="average">Highest average</option><option value="player">Player A–Z</option></select><select id="cpb-group"><option value="none">No grouping</option><option value="game">Group by game</option><option value="market">Group by market</option><option value="team">Group by team</option></select></div>'+
       '<div class="cpb-board-heading"><strong>Available researched props</strong><span id="cpb-count">0 props</span></div><div id="cpb-board"></div></div>'+
       '<aside class="cpb-slip-column"><div class="cpb-slip-head"><div><small>YOUR SELECTIONS</small><h3>Parlay slip <span id="cpb-leg-count">0</span></h3></div><button type="button" id="cpb-clear">CLEAR ALL</button></div><div id="cpb-slip"></div><div class="cpb-calculator"><div class="cpb-calc-grid"><label>STAKE (PHP)<input id="cpb-stake" type="number" min="1" step="1" value="'+safe(stake)+'"></label><label>TARGET DECIMAL ODDS<input id="cpb-target" type="number" min="1.01" step="0.01" placeholder="e.g. 5.00" value="'+(targetOdds||"")+'"></label></div><div class="cpb-total"><div><small>COMBINED ODDS</small><strong id="cpb-combined">—</strong></div><div><small>EST. PAYOUT</small><strong id="cpb-payout">—</strong></div><div><small>EST. PROFIT</small><strong id="cpb-profit">—</strong></div></div><p id="cpb-target-status">Enter American odds for every selection to calculate.</p></div><div class="cpb-slip-buttons"><button type="button" id="cpb-copy">COPY SLIP</button><button type="button" id="cpb-clear-bottom">CLEAR SLIP</button></div><p id="cpb-note" class="cpb-note">Enter the odds shown by your sportsbook. Calculations use those manually entered prices.</p><div class="cpb-disclaimer"><strong>Research & estimate only</strong><p>Historical hit rates are not predictions. Odds and payouts are estimates from the prices you enter; CourtPicks does not place bets.</p></div><button type="button" class="cta cpb-research-link" data-go="props">RESEARCH ANOTHER PLAYER →</button></aside>';
     const heading=page.querySelector(":scope > .section-title");if(heading)heading.after(panel);else page.prepend(panel);
@@ -139,6 +148,7 @@
     q("#cpb-game").addEventListener("change",event=>{game=event.target.value;renderBoard();});
     q("#cpb-hit").addEventListener("change",event=>{minimum=Number(event.target.value);renderBoard();});
     q("#cpb-sort").addEventListener("change",event=>{sort=event.target.value;renderBoard();});
+    q("#cpb-group").addEventListener("change",event=>{group=event.target.value;renderBoard();});
     q("#cpb-date").addEventListener("change",event=>{if(event.target.value){selectedDate=event.target.value;refreshDate();}});
     q("#cpb-date-today").addEventListener("click",()=>{selectedDate=typeof dateInZone==="function"?dateInZone(new Date(),"Asia/Manila"):new Date().toISOString().slice(0,10);refreshDate();});
     panel.addEventListener("click",event=>{
