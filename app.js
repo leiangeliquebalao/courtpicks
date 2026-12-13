@@ -831,7 +831,17 @@ function cpStatValue(row, market) {
     assists: ["assists", "ast"],
     threes: ["threePointFieldGoalsMade", "threePointersMade", "3pm", "3pt"]
   };
-  return get(fields[market] || []);
+  const result = get(fields[market] || []);
+  if (market === "threes" && result === null) {
+    for (const key of keys) {
+      const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (!["3pt", "3pm", "threepointfieldgoalsmade", "threepointersmade"].includes(normalized)) continue;
+      const raw = String(obj[key] ?? "").trim();
+      const madeAttempted = raw.match(/^(\\d+)\\s*[-/]\\s*\\d+$/);
+      if (madeAttempted) return Number(madeAttempted[1]);
+    }
+  }
+  return result;
 }
 
 function cpEnsureWindowControl() {
@@ -981,6 +991,10 @@ document.addEventListener("DOMContentLoaded", () => {
     cpAnalyzed = null;
   });
   $("#cp-market")?.addEventListener("change", () => {
+    if ($("#cp-add")) $("#cp-add").disabled = true;
+    cpAnalyzed = null;
+  });
+  $("#cp-line")?.addEventListener("input", () => {
     if ($("#cp-add")) $("#cp-add").disabled = true;
     cpAnalyzed = null;
   });
