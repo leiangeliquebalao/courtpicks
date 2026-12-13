@@ -200,7 +200,7 @@ function setScheduleDate(value) {
   const parsed=new Date(value+"T12:00:00Z");
   if(!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10)!==value)return;
   selectedDate=value;
-  $(".cp-date-input").forEach(input=>input.value=value);
+  $("#cp-date-input-placeholder").forEach(input=>input.value=value);
   renderBestPicks();
   renderAutoTrends();
   loadSelectedDate();
@@ -636,7 +636,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   ensureDateControls();
   renderBestPicks();
   renderAutoTrends();
-  $(".cp-date-input").forEach(input=>input.value=selectedDate);
+  $("#cp-date-input-placeholder").forEach(input=>input.value=selectedDate);
   document.addEventListener("change",event=>{if(event.target.matches(".cp-date-input"))setScheduleDate(event.target.value);});
   document.addEventListener("click",event=>{
     const step=event.target.closest("[data-cp-date-step]");
