@@ -455,3 +455,80 @@ async function loadGames() {
     if (areas.matchups) areas.matchups.innerHTML = message;
   }
 }
+
+
+// --- CourtPicks local research, parlay slip and pick tracking ---
+function cpAddResearchUI() {
+  if (!$("#cp-research-tools")) {
+    const props = $("#props");
+    if (props) {
+      const panel = document.createElement("article");
+      panel.className = "panel cp-extra";
+      panel.id = "cp-research-tools";
+      panel.innerHTML = '<div class="panel-head"><div><small>PLAYER PROP RESEARCH</small><h3>Test a line against recent results</h3></div><span class="tiny-tag">SAMPLE ANALYSIS</span></div>' +
+        '<div class="cp-form"><label>PLAYER NAME<input id="cp-player" placeholder="e.g. Jayson Tatum"></label>' +
+        '<label>MARKET<select id="cp-market"><option>Points</option><option>Rebounds</option><option>Assists</option><option>3-pointers made</option><option>PRA</option></select></label>' +
+        '<label>PROP LINE<input id="cp-line" type="number" step="0.5" placeholder="e.g. 24.5"></label>' +
+        '<label>RECENT GAME RESULTS<input id="cp-results" placeholder="e.g. 28, 22, 31, 19, 26"></label></div>' +
+        '<p class="cp-hint">Enter verified box-score results yourself. Separate numbers with commas. This calculator never invents stats or claims a sportsbook line is live.</p>' +
+        '<button class="cta" id="cp-analyze">ANALYZE SAMPLE</button> <button class="cp-secondary" id="cp-add" disabled>ADD TO SLIP & TRACK</button><div id="cp-analysis"></div>';
+      props.appendChild(panel);
+    }
+  }
+  if (!$("#cp-pick-note") && $("#picks")) {
+    const p=document.createElement("div");p.className="panel cp-extra";p.id="cp-pick-note";
+    p.innerHTML='<div class="panel-head"><div><small>DAILY PICKS</small><h3>Research-first recommendations</h3></div></div><p class="cp-hint">No fabricated picks or odds are shown. A pick should only be considered after checking the player’s recent box scores, role, injuries, opponent context and an actual available market line.</p><button class="cta" data-cp-go="props">OPEN PLAYER PROP RESEARCH →</button>';
+    $("#picks").appendChild(p);
+    p.querySelector("button").onclick=()=>document.querySelector('.nav-link[data-page="props"]')?.click();
+  }
+  if (!$("#cp-slip")) {
+    const parlay=$("#parlay");
+    if(parlay){const panel=document.createElement("article");panel.className="panel cp-extra";panel.innerHTML='<div class="panel-head"><div><small>YOUR SELECTIONS</small><h3>Research slip</h3></div><button class="text-btn" id="cp-clear-slip">CLEAR</button></div><div id="cp-slip"></div><p class="cp-hint">This is a planning tool only. It does not place bets or calculate sportsbook odds.</p>';parlay.prepend(panel);}
+  }
+  if (!$("#cp-history")) {
+    const tracker=$("#tracker");
+    if(tracker){const panel=document.createElement("article");panel.className="panel cp-extra";panel.innerHTML='<div class="panel-head"><div><small>LOCAL HISTORY</small><h3>Saved research picks</h3></div><button class="text-btn" id="cp-clear-history">CLEAR HISTORY</button></div><div id="cp-history"></div><p class="cp-hint">Saved only in this browser. Mark results after games finish to keep an honest record.</p>';tracker.appendChild(panel);}
+  }
+}
+function cpRead(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}}
+let cpSlip=cpRead("courtpicks_slip",[]), cpHistory=cpRead("courtpicks_history",[]), cpAnalyzed=null;
+function cpSave(){localStorage.setItem("courtpicks_slip",JSON.stringify(cpSlip));localStorage.setItem("courtpicks_history",JSON.stringify(cpHistory));}
+function cpRenderSlip(){
+ const el=$("#cp-slip");if(!el)return;
+ el.innerHTML=cpSlip.length?cpSlip.map((x,i)=>'<div class="cp-leg"><div><b>'+x.player+'</b><small>'+x.market+' '+x.line+' · '+x.hitRate+'% sample hit rate / '+x.sample+' games</small></div><button class="cp-remove" data-cp-remove="'+i+'">REMOVE</button></div>').join(""):'<div class="cp-hint">No selections yet. Analyze a prop to add it here.</div>';
+ el.querySelectorAll("[data-cp-remove]").forEach(b=>b.onclick=()=>{cpSlip.splice(Number(b.dataset.cpRemove),1);cpSave();cpRenderSlip();});
+ $("#cp-clear-slip")?.addEventListener("click",()=>{cpSlip=[];cpSave();cpRenderSlip();},{once:true});
+}
+function cpRenderHistory(){
+ const el=$("#cp-history");if(!el)return;
+ const wins=cpHistory.filter(x=>x.result==="WIN").length,losses=cpHistory.filter(x=>x.result==="LOSS").length,pushes=cpHistory.filter(x=>x.result==="PUSH").length,settled=wins+losses;
+ const cards=$("#tracker .record-grid");
+ if(cards){const vals=[wins,losses,pushes,settled?(wins/settled*100).toFixed(1)+"%":"—"];cards.querySelectorAll("b").forEach((b,i)=>b.textContent=vals[i]);}
+ const badge=$("#tracker .section-title .status");if(badge)badge.textContent=cpHistory.length+" SAVED";
+ el.innerHTML=cpHistory.length?cpHistory.map((x,i)=>'<div class="cp-leg"><div><b>'+x.player+' · '+x.market+' '+x.line+'</b><small>'+x.hitRate+'% sample hit rate · '+new Date(x.saved).toLocaleDateString()+'</small></div><select data-cp-result="'+i+'"><option value="PENDING">PENDING</option><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="PUSH">PUSH</option></select></div>').join(""):'<div class="cp-hint">No saved picks yet.</div>';
+ el.querySelectorAll("[data-cp-result]").forEach(s=>{s.value=cpHistory[Number(s.dataset.cpResult)].result;s.onchange=()=>{cpHistory[Number(s.dataset.cpResult)].result=s.value;cpSave();cpRenderHistory();};});
+ $("#cp-clear-history")?.addEventListener("click",()=>{if(confirm("Clear all locally saved pick history?")){cpHistory=[];cpSave();cpRenderHistory();}},{once:true});
+}
+function cpAnalyze(){
+ const player=$("#cp-player").value.trim(),market=$("#cp-market").value,line=Number($("#cp-line").value);
+ const values=$("#cp-results").value.split(/[,;\s]+/).filter(Boolean).map(Number);
+ const out=$("#cp-analysis"),add=$("#cp-add");cpAnalyzed=null;add.disabled=true;
+ if(!player||!$("#cp-line").value||!Number.isFinite(line)||values.length<3||values.some(v=>!Number.isFinite(v)||v<0)){out.innerHTML='<p class="cp-hint">Please enter a player, a valid line, and at least three non-negative game results.</p>';return;}
+ const wins=values.filter(v=>v>line).length,push=values.filter(v=>v===line).length,avg=values.reduce((a,b)=>a+b,0)/values.length,rate=wins/values.length*100;
+ cpAnalyzed={player,market,line,hitRate:rate.toFixed(1),sample:values.length};
+ out.innerHTML='<div class="cp-stats"><div><small>OVER RATE</small><b>'+rate.toFixed(1)+'%</b><small>'+wins+' / '+values.length+' games</small></div><div><small>AVERAGE</small><b>'+avg.toFixed(1)+'</b><small>Entered sample</small></div><div><small>PUSHES</small><b>'+push+'</b><small>Exactly at line</small></div></div><p class="cp-hint">Descriptive history only, not a prediction or guaranteed probability. Verify source, dates, minutes and player availability.</p>';
+ add.disabled=false;
+}
+function cpStyles(){
+ if($("#cp-style"))return;const s=document.createElement("style");s.id="cp-style";s.textContent=
+ '.cp-extra{margin-top:15px}.cp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cp-form label{display:grid;gap:6px;color:#8995a1;font-size:9px;letter-spacing:1px}.cp-form input,.cp-form select,.cp-leg select{background:#0b0f13;border:1px solid #303b46;color:#f4f6f8;padding:10px;border-radius:5px;min-width:0}.cp-hint{font-size:10px;color:#8995a1;line-height:1.7}.cp-secondary{background:#26313b;border:1px solid #394652;color:#f4f6f8;padding:10px 13px;border-radius:4px;font-size:9px;font-weight:800}.cp-secondary:disabled{opacity:.4}.cp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}.cp-stats div{background:#171e25;padding:12px;border:1px solid #28313b;border-radius:6px}.cp-stats small,.cp-stats b{display:block}.cp-stats small{font-size:8px;color:#8995a1}.cp-stats b{font:800 22px "Barlow Condensed";margin:7px 0}.cp-leg{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;background:#171e25;border:1px solid #28313b;border-radius:6px;margin:8px 0}.cp-leg b,.cp-leg small{display:block}.cp-leg small{font-size:9px;color:#8995a1;letter-spacing:0;margin-top:4px}.cp-remove{border:0;background:none;color:#ff9879;font-size:9px;cursor:pointer}@media(max-width:680px){.cp-form,.cp-stats{grid-template-columns:1fr}.cp-leg{align-items:flex-start;flex-direction:column}}';
+ document.head.appendChild(s);
+}
+document.addEventListener("DOMContentLoaded",()=>{
+ cpStyles();cpAddResearchUI();
+ $("#cp-analyze")?.addEventListener("click",cpAnalyze);
+ $("#cp-add")?.addEventListener("click",()=>{if(!cpAnalyzed)return;const item={...cpAnalyzed,result:"PENDING",saved:new Date().toISOString()};cpSlip.push(item);cpHistory.push(item);cpSave();cpRenderSlip();cpRenderHistory();$("#cp-add").disabled=true;});
+ $("#cp-clear-slip")?.addEventListener("click",()=>{cpSlip=[];cpSave();cpRenderSlip();});
+ $("#cp-clear-history")?.addEventListener("click",()=>{if(confirm("Clear all locally saved pick history?")){cpHistory=[];cpSave();cpRenderHistory();}});
+ cpRenderSlip();cpRenderHistory();
+});
