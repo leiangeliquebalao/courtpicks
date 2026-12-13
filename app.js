@@ -31,7 +31,8 @@ function currentSeason() {
   const parts = new Intl.DateTimeFormat("en-US",{timeZone:PHT,year:"numeric",month:"numeric"}).formatToParts(new Date());
   const year = Number(parts.find(x=>x.type==="year").value);
   const month = Number(parts.find(x=>x.type==="month").value);
-  return month >= 7 ? year : year - 1;
+  // ESPN labels NBA seasons by the ending year (e.g. 2027 = 2026–27).
+  return month >= 7 ? year + 1 : year;
 }
 async function getJSON(url) {
   const response = await fetch(url,{cache:"no-store"});
