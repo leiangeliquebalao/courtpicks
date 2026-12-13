@@ -149,10 +149,14 @@ function ensureDateControls() {
 }
 async function fetchGamesForDate(dateKey) {
   const keys=[shiftDate(dateKey,-1),dateKey,shiftDate(dateKey,1)];
-  const results=await Promise.all(keys.map(async key=>{
+  const settled=await Promise.allSettled(keys.map(async key=>{
     const data=await getJSON(NBA_API+"?dates="+key.replaceAll("-","")+"&limit=100");
     return data.events || [];
   }));
+  const failed=settled.filter(result=>result.status==="rejected");
+  if(failed.length) console.warn("CourtPicks schedule: one or more adjacent-date requests failed.",failed.map(result=>result.reason));
+  const results=settled.filter(result=>result.status==="fulfilled").flatMap(result=>result.value);
+  if(!results.length) throw new Error("All ESPN schedule requests failed.");
   const unique=new Map();
   results.flat().forEach(event=>{
     if (event.id && event.date && getPHTDate(event.date)===dateKey) unique.set(event.id,event);
@@ -161,7 +165,7 @@ async function fetchGamesForDate(dateKey) {
 }
 function renderSchedule(events,dateKey) {
   const areas=ensureScheduleAreas();
-  const html=events.length ? events.map(createGameCard).join("") : '<div class="cp-empty">No NBA games scheduled for ' + escapeHTML(formatDate(dateKey)) + ' (PHT).</div>';
+  const html=events.length ? events.map(createGameCard).join("") : '<div class="cp-empty">No NBA games scheduled for ' + escapeHTML(formatDate(dateKey)) + ' (PHT). If this looks incorrect, refresh the schedule and try again.</div>';
   [areas.home,areas.matchups,areas.picks].filter(Boolean).forEach(area=>area.innerHTML=html);
   const date=$("#date");if(date)date.textContent=formatDate(dateKey)+" PHT";
   const count=events.length;
@@ -232,7 +236,7 @@ function renderBestPicks() {
   const ranked=bestPicks.filter(item=>item.slateDate===selectedDate&&Number(item.sample)>=5&&Math.max(Number(item.hitRate)||0,Number(item.underRate)||0)>=55)
     .map(item=>({...item,lean:(Number(item.hitRate)||0)>=(Number(item.underRate)||0)?"OVER":"UNDER",rate:Math.max(Number(item.hitRate)||0,Number(item.underRate)||0)}))
     .sort((a,b)=>(b.rate-50)*Math.sqrt(b.sample)-(a.rate-50)*Math.sqrt(a.sample));
-  area.innerHTML=ranked.length?ranked.slice(0,12).map((item,index)=>'<div class="cp-best-row"><div class="cp-best-rank">#'+(index+1)+'</div><div class="cp-best-main"><b>'+escapeHTML(item.player)+'</b><small>'+escapeHTML(item.market)+' '+escapeHTML(item.line)+' · '+escapeHTML(item.sample)+' games · Avg '+escapeHTML(item.average)+' / Median '+escapeHTML(item.median)+'</small></div><div class="cp-best-signal '+item.lean.toLowerCase()+'"><b>'+item.lean+'</b><strong>'+item.rate.toFixed(1)+'%</strong></div></div>').join(""):'<div class="cp-hint">Wala pang qualifying research para sa '+escapeHTML(formatDate(selectedDate))+' PHT. Mag-analyze muna ng player prop sa Player Props; lalabas dito ang historical trends na may hindi bababa sa 5 games at 55% hit rate.</div>';
+  area.innerHTML=ranked.length?ranked.slice(0,12).map((item,index)=>'<div class="cp-best-row"><div class="cp-best-rank">#'+(index+1)+'</div><div class="cp-best-main"><b>'+escapeHTML(item.player)+'</b><small>'+escapeHTML(item.market)+' '+escapeHTML(item.line)+' · '+escapeHTML(item.sample)+' games · Avg '+escapeHTML(item.average)+' / Median '+escapeHTML(item.median)+'</small></div><div class="cp-best-signal '+item.lean.toLowerCase()+'"><b>'+item.lean+'</b><strong>'+item.rate.toFixed(1)+'%</strong></div></div>').join(""):'<div class="cp-hint">No qualifying research is saved for '+escapeHTML(formatDate(selectedDate))+' PHT. Analyze a player prop in Player Props to add historical trends. Results require at least 5 games and a 55% hit rate.</div>';
 }
 
 let autoTrendCache={};
@@ -284,18 +288,19 @@ function renderAutoTrends() {
   const area=$("#cp-auto-trends");if(!area)return;
   const cached=autoTrendCache[selectedDate];
   if(!cached) {
-    area.innerHTML='<p class="cp-hint">Piliin ang <b>SCAN PLAYER TRENDS</b> para suriin ang leading players ng mga team sa napiling PHT date. Walang sportsbook line na iimbentuhin.</p>';
+    area.innerHTML='<p class="cp-hint">Select <b>SCAN PLAYER TRENDS</b> to review statistical leaders from the selected PHT game date. CourtPicks never invents sportsbook lines.</p>';
     return;
   }
   if(cached.loading) {area.innerHTML='<p class="cp-hint">'+escapeHTML(cached.message||"Scanning ESPN player data…")+'</p>';return;}
+  if(cached.error) { area.innerHTML='<p class="cp-error">' + escapeHTML(cached.error) + '</p>'; return; }
   const rows=(cached.rows||[]).slice(0,12);
   area.innerHTML=rows.length?rows.map((item,index)=>{
     const trend=item.delta>0.25?"UP":item.delta< -0.25?"DOWN":"STEADY";
     const cls=trend==="UP"?"over":trend==="DOWN"?"under":"";
     const delta=(item.delta>0?"+":"")+item.delta.toFixed(1);
     return '<div class="cp-best-row"><div class="cp-best-rank">#'+(index+1)+'</div><div class="cp-best-main"><b>'+escapeHTML(item.player)+' · '+escapeHTML(item.marketLabel)+'</b><small>Last 5 avg '+item.recent.toFixed(1)+' · Previous 5 avg '+item.previous.toFixed(1)+' · '+escapeHTML(item.team)+'</small></div><div class="cp-best-signal '+cls+'"><b>'+trend+'</b><strong>'+delta+'</strong></div></div>';
-  }).join(""):'<p class="cp-hint">Walang sapat na readable recent player stats para sa mga team sa petsang ito. Subukan ulit mamaya.</p>';
-  if(rows.length)area.insertAdjacentHTML("beforeend",'<p class="cp-hint">ESPN game logs · '+escapeHTML(cached.playerCount)+' players checked · Updated '+new Date(cached.updated).toLocaleTimeString("en-PH",{hour:"numeric",minute:"2-digit"})+'. Trend = last 5 average kumpara sa previous 5 appearances; hindi ito sportsbook line o guaranteed pick.</p>');
+  }).join(""):'<p class="cp-hint">No readable recent player statistics were found for the teams on this date. Try again later.</p>';
+  if(rows.length)area.insertAdjacentHTML("beforeend",'<p class="cp-hint">ESPN game logs · '+escapeHTML(cached.playerCount)+' players checked · Updated '+new Date(cached.updated).toLocaleTimeString("en-PH",{hour:"numeric",minute:"2-digit"})+'. Trend compares the last 5 appearances with the previous 5. It is not a sportsbook line or a guaranteed pick.</p>');
 }
 async function scanSlateTrends() {
   if(autoTrendBusy)return;
@@ -311,7 +316,7 @@ async function scanSlateTrends() {
     const events=freshEvents.filter(event=>getPHTDate(event.date)===scanDate);
     if(!events.length) {
       autoTrendCache[scanDate]={loading:false,rows:[],playerCount:0,updated:new Date().toISOString()};
-      area.innerHTML='<p class="cp-hint">Walang NBA games sa '+escapeHTML(formatDate(scanDate))+' PHT. Pumili ng ibang date.</p>';
+      area.innerHTML='<p class="cp-hint">No NBA games were found for '+escapeHTML(formatDate(scanDate))+' PHT. Select another date.</p>';
       return;
     }
     autoTrendCache[scanDate]={loading:true,message:"Loading team leaders for "+events.length+" scheduled games…"};
@@ -333,6 +338,7 @@ async function scanSlateTrends() {
       if(!candidates.has(player.id))candidates.set(player.id,{...player,team:team.name});
     }));
     const playerList=[...candidates.values()];
+    if(!playerList.length) throw new Error("ESPN returned no readable team leaders for the selected games. The schedule is available, but player trends could not be loaded.");
     autoTrendCache[scanDate]={loading:true,message:"Checking recent game logs for "+playerList.length+" team leaders…"};
     renderAutoTrends();
     const marketDefs=[["points","Points"],["rebounds","Rebounds"],["assists","Assists"],["threes","3-pointers"],["pra","PRA"]];
@@ -355,7 +361,7 @@ async function scanSlateTrends() {
     renderAutoTrends();
   } catch(error) {
     console.warn("CourtPicks automatic trend scan:",error);
-    autoTrendCache[scanDate]={loading:false,rows:[],playerCount:0,updated:new Date().toISOString()};
+    autoTrendCache[scanDate]={loading:false,rows:[],playerCount:0,updated:new Date().toISOString(),error:error?.message||"The ESPN trend scan failed. Please try again."};
     renderAutoTrends();
   } finally {
     autoTrendBusy=false;button.disabled=false;button.textContent="SCAN PLAYER TRENDS";
