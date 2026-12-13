@@ -727,3 +727,34 @@ document.addEventListener("DOMContentLoaded",()=>{
  }
  if(cpScheduleCache.length)updateGameCount(cpScheduleCache.length);
 });
+
+
+// Robust page navigation: event delegation supports sidebar, hero and quick-access buttons.
+function setupNavigation(){
+ const pageIds=["home","picks","props","parlay","matchups","tracker","research"];
+ function showPage(name,clicked){
+  if(!pageIds.includes(name))return;
+  document.querySelectorAll(".page, .page-section").forEach(page=>page.classList.remove("active"));
+  const target=document.getElementById(name)||document.querySelector('[data-page-content="'+name+'"]');
+  if(target)target.classList.add("active");
+  document.querySelectorAll("#nav .nav-link, #nav .nav-item").forEach(item=>{
+   item.classList.toggle("active",item.dataset.page===name||item.dataset.target===name);
+  });
+  const navItem=document.querySelector('#nav [data-page="'+name+'"]');
+  if(navItem)navItem.classList.add("active");
+  const heading=document.getElementById("heading"),crumb=document.getElementById("crumb");
+  const labels={home:"OVERVIEW",picks:"TODAY'S PICKS",props:"PLAYER PROPS",parlay:"PARLAY BUILDER",matchups:"MATCHUPS",tracker:"PICK TRACKER",research:"HIT RATE RESEARCH"};
+  if(heading)heading.textContent=labels[name];
+  if(crumb)crumb.textContent=labels[name];
+  if(clicked&&clicked.matches(".nav-link,.nav-item"))clicked.classList.add("active");
+ }
+ const root=document;
+ root.addEventListener("click",event=>{
+  const control=event.target.closest(".nav-link, .nav-item, [data-go], [data-page], [data-target]");
+  if(!control)return;
+  const name=control.dataset.page||control.dataset.go||control.dataset.target||control.getAttribute("href")?.replace(/^#/,"");
+  if(!name||!pageIds.includes(name))return;
+  event.preventDefault();
+  showPage(name,control);
+ });
+}
