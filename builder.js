@@ -75,6 +75,8 @@
   function mount(){
     const page=$b("#parlay");
     if(!page||$b("#cpb-builder"))return;
+    const legacyPanel=page.querySelector(":scope > .panel");
+    if(legacyPanel)legacyPanel.hidden=true;
     const panel=document.createElement("section");
     panel.id="cpb-builder";
     panel.className="cpb-layout";
