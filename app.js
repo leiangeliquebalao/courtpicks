@@ -197,6 +197,7 @@ function setScheduleDate(value) {
   selectedDate=value;
   $(".cp-date-input").forEach(input=>input.value=value);
   renderBestPicks();
+  renderAutoTrends();
   loadSelectedDate();
 }
 
@@ -232,6 +233,109 @@ function renderBestPicks() {
     .sort((a,b)=>(b.rate-50)*Math.sqrt(b.sample)-(a.rate-50)*Math.sqrt(a.sample));
   area.innerHTML=ranked.length?ranked.slice(0,12).map((item,index)=>'<div class="cp-best-row"><div class="cp-best-rank">#'+(index+1)+'</div><div class="cp-best-main"><b>'+escapeHTML(item.player)+'</b><small>'+escapeHTML(item.market)+' '+escapeHTML(item.line)+' · '+escapeHTML(item.sample)+' games · Avg '+escapeHTML(item.average)+' / Median '+escapeHTML(item.median)+'</small></div><div class="cp-best-signal '+item.lean.toLowerCase()+'"><b>'+item.lean+'</b><strong>'+item.rate.toFixed(1)+'%</strong></div></div>').join(""):'<div class="cp-hint">Wala pang qualifying research para sa '+escapeHTML(formatDate(selectedDate))+' PHT. Mag-analyze muna ng player prop sa Player Props; lalabas dito ang historical trends na may hindi bababa sa 5 games at 55% hit rate.</div>';
 }
+
+let autoTrendCache={};
+let autoTrendBusy=false;
+function collectTeamLeaders(payload) {
+  const found=new Map();
+  function walk(value,category="") {
+    if(!value||typeof value!=="object")return;
+    if(Array.isArray(value)){value.forEach(item=>walk(item,category));return;}
+    const nextCategory=value.name||value.displayName||value.abbreviation||category;
+    const athlete=value.athlete;
+    if(athlete&&athlete.id&&(athlete.displayName||athlete.fullName||athlete.name)) {
+      const id=String(athlete.id);
+      if(!found.has(id))found.set(id,{id,name:athlete.displayName||athlete.fullName||athlete.name,category:nextCategory||"Team leader"});
+    }
+    Object.values(value).forEach(child=>walk(child,nextCategory));
+  }
+  walk(payload);
+  return [...found.values()].slice(0,5);
+}
+async function runPool(items,limit,worker) {
+  const results=new Array(items.length);let cursor=0;
+  const runners=Array.from({length:Math.min(limit,items.length)},async()=>{
+    while(cursor<items.length) {
+      const index=cursor++;
+      try{results[index]=await worker(items[index],index);}catch(error){results[index]=null;}
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+function renderAutoTrends() {
+  const area=$("#cp-auto-trends");if(!area)return;
+  const cached=autoTrendCache[selectedDate];
+  if(!cached) {
+    area.innerHTML='<p class="cp-hint">Piliin ang <b>SCAN PLAYER TRENDS</b> para suriin ang leading players ng mga team sa napiling PHT date. Walang sportsbook line na iimbentuhin.</p>';
+    return;
+  }
+  if(cached.loading) {area.innerHTML='<p class="cp-hint">'+escapeHTML(cached.message||"Scanning ESPN player data…")+'</p>';return;}
+  const rows=(cached.rows||[]).slice(0,12);
+  area.innerHTML=rows.length?rows.map((item,index)=>{
+    const trend=item.delta>0.25?"UP":item.delta< -0.25?"DOWN":"STEADY";
+    const cls=trend==="UP"?"over":trend==="DOWN"?"under":"";
+    const delta=(item.delta>0?"+":"")+item.delta.toFixed(1);
+    return '<div class="cp-best-row"><div class="cp-best-rank">#'+(index+1)+'</div><div class="cp-best-main"><b>'+escapeHTML(item.player)+' · '+escapeHTML(item.marketLabel)+'</b><small>Last 5 avg '+item.recent.toFixed(1)+' · Previous 5 avg '+item.previous.toFixed(1)+' · '+escapeHTML(item.team)+'</small></div><div class="cp-best-signal '+cls+'"><b>'+trend+'</b><strong>'+delta+'</strong></div></div>';
+  }).join(""):'<p class="cp-hint">Walang sapat na readable recent player stats para sa mga team sa petsang ito. Subukan ulit mamaya.</p>';
+  if(rows.length)area.insertAdjacentHTML("beforeend",'<p class="cp-hint">ESPN game logs · '+escapeHTML(cached.playerCount)+' players checked · Updated '+new Date(cached.updated).toLocaleTimeString("en-PH",{hour:"numeric",minute:"2-digit"})+'. Trend = last 5 average kumpara sa previous 5 appearances; hindi ito sportsbook line o guaranteed pick.</p>');
+}
+async function scanSlateTrends() {
+  if(autoTrendBusy)return;
+  const area=$("#cp-auto-trends"),button=$("#cp-scan-trends");
+  if(!area||!button)return;
+  const events=scheduleCache.filter(event=>getPHTDate(event.date)===selectedDate);
+  if(!events.length) {area.innerHTML='<p class="cp-hint">Walang NBA games sa '+escapeHTML(formatDate(selectedDate))+' PHT. Pumili ng ibang date.</p>';return;}
+  autoTrendBusy=true;button.disabled=true;button.textContent="SCANNING…";
+  autoTrendCache[selectedDate]={loading:true,message:"Loading team leaders for "+events.length+" scheduled games…"};
+  renderAutoTrends();
+  try {
+    const teamMap=new Map();
+    events.forEach(event=>{
+      const pair=getTeams(event);
+      [pair.home,pair.away].filter(Boolean).forEach(entry=>{
+        const team=entry.team||{};
+        if(team.id)teamMap.set(String(team.id),team.displayName||team.name||team.abbreviation||"NBA team");
+      });
+    });
+    const leadersByTeam=await runPool([...teamMap.entries()],5,async([id,name])=>{
+      const payload=await getJSON(ESPN_API+"/teams/"+encodeURIComponent(id)+"/leaders?season="+currentSeason());
+      return {name,players:collectTeamLeaders(payload)};
+    });
+    const candidates=new Map();
+    leadersByTeam.filter(Boolean).forEach(team=>team.players.forEach(player=>{
+      if(!candidates.has(player.id))candidates.set(player.id,{...player,team:team.name});
+    }));
+    const playerList=[...candidates.values()];
+    autoTrendCache[selectedDate]={loading:true,message:"Checking recent game logs for "+playerList.length+" team leaders…"};
+    renderAutoTrends();
+    const marketDefs=[["points","Points"],["rebounds","Rebounds"],["assists","Assists"],["threes","3-pointers"],["pra","PRA"]];
+    const scanned=await runPool(playerList,6,async player=>{
+      const payload=await getJSON(ESPN_WEB_API+"/athletes/"+encodeURIComponent(player.id)+"/gamelog?season="+currentSeason());
+      const logs=flattenGameLog(payload),trends=[];
+      marketDefs.forEach(([market,marketLabel])=>{
+        const values=logs.map(row=>statValue(row,market)).filter(value=>value!==null&&Number.isFinite(value));
+        if(values.length<8)return;
+        const recent=values.slice(0,5),previous=values.slice(5,10);
+        if(recent.length<5||previous.length<3)return;
+        const recentAvg=recent.reduce((sum,value)=>sum+value,0)/recent.length;
+        const previousAvg=previous.reduce((sum,value)=>sum+value,0)/previous.length;
+        trends.push({player:player.name,team:player.team,marketLabel,recent:recentAvg,previous:previousAvg,delta:recentAvg-previousAvg});
+      });
+      return trends;
+    });
+    const rows=scanned.filter(Boolean).flat().sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+    autoTrendCache[selectedDate]={loading:false,rows,playerCount:playerList.length,updated:new Date().toISOString()};
+    renderAutoTrends();
+  } catch(error) {
+    console.warn("CourtPicks automatic trend scan:",error);
+    autoTrendCache[selectedDate]={loading:false,rows:[],playerCount:0,updated:new Date().toISOString()};
+    area.innerHTML='<p class="cp-hint">Hindi available ang ESPN leaders/game-log feed ngayon. Walang picks na ginawa. Pakisubukan ulit mamaya.</p>';
+  } finally {
+    autoTrendBusy=false;button.disabled=false;button.textContent="SCAN PLAYER TRENDS";
+  }
+}
+
 function ensureResearchPanels() {
   if(!$("#cp-research-tools") && $("#props")) {
     const panel=document.createElement("article");panel.className="panel cp-extra";panel.id="cp-research-tools";
@@ -241,9 +345,14 @@ function ensureResearchPanels() {
       '<div id="cp-analysis" aria-live="polite"><p class="cp-hint">Choose a team and player, load the available ESPN game log, then enter a market line.</p></div>';
     $("#props").appendChild(panel);
   }
+  if(!$("#cp-auto-trends-panel") && $("#picks")) {
+    const panel=document.createElement("article");panel.className="panel cp-extra";panel.id="cp-auto-trends-panel";
+    panel.innerHTML='<div class="panel-head"><div><small>AUTOMATIC ESPN SCAN · SELECTED PHT DATE</small><h3>Top Player Trends</h3></div><span class="tiny-tag">AUTO SCAN</span></div><p class="cp-hint">Scans team statistical leaders from the selected slate, then compares each player’s last 5 appearances with the previous 5. UP/DOWN shows recent form only—not a betting recommendation or live prop line.</p><div class="cp-actions"><button class="cta" id="cp-scan-trends" type="button">SCAN PLAYER TRENDS</button></div><div id="cp-auto-trends" aria-live="polite"></div>';
+    $("#picks").appendChild(panel);
+  }
   if(!$("#cp-pick-note") && $("#picks")) {
     const panel=document.createElement("article");panel.className="panel cp-extra";panel.id="cp-pick-note";
-    panel.innerHTML='<div class="panel-head"><div><small>BEST PICKS · HISTORICAL SIGNALS</small><h3>Best Picks for Selected Date</h3></div><span class="tiny-tag">DATA-RANKED</span></div><p class="cp-hint">Ranked from your researched player props for the selected PHT date. A trend is shown only with at least 5 readable games and a 55%+ historical hit rate. These are historical signals, not guaranteed predictions.</p><div id="cp-best-picks"></div><button class="cta" type="button" data-go="props">RESEARCH PLAYER PROPS →</button>';
+    panel.innerHTML='<div class="panel-head"><div><small>MANUAL RESEARCH · HISTORICAL SIGNALS</small><h3>Saved Manual Trends</h3></div><span class="tiny-tag">DATA-RANKED</span></div><p class="cp-hint">Ranked only from player props you manually analyzed for the selected PHT date. A trend is shown only with at least 5 readable games and a 55%+ historical hit rate. These are historical signals, not guaranteed predictions.</p><div id="cp-best-picks"></div><button class="cta" type="button" data-go="props">RESEARCH PLAYER PROPS →</button>';
     $("#picks").appendChild(panel);
   }
   if(!$("#cp-slip")) {
@@ -459,6 +568,7 @@ function addResearchStyles() {
   document.head.appendChild(style);
 }
 function setupResearchEvents() {
+  $("#cp-scan-trends")?.addEventListener("click",scanSlateTrends);
   $("#cp-team")?.addEventListener("change",loadRoster);
   $("#cp-player-select")?.addEventListener("change",()=>{
     selectedPlayer=null;playerLogs=[];analyzedPick=null;
@@ -493,6 +603,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   renderHistory();
   ensureDateControls();
   renderBestPicks();
+  renderAutoTrends();
   $(".cp-date-input").forEach(input=>input.value=selectedDate);
   document.addEventListener("change",event=>{if(event.target.matches(".cp-date-input"))setScheduleDate(event.target.value);});
   document.addEventListener("click",event=>{
