@@ -760,6 +760,10 @@ function setupNavigation(){
 }
 
 
+// Normalize browser-local storage before any DOMContentLoaded renderer uses it.
+if (!Array.isArray(cpSlip)) cpSlip = [];
+if (!Array.isArray(cpHistory)) cpHistory = [];
+
 // --- Final data-integrity pass: robust ESPN log parsing and selectable samples ---
 function cpFlattenGamelog(payload) {
   const labels = payload.labels || payload.statNames || payload.names || [];
