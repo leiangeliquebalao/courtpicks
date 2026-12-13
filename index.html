@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COURTPICKS | NBA Picks & Analytics</title>
+<meta name="description" content="NBA picks, player props, parlay research and performance tracking.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+ <div class="brand"><div class="brand-icon">CP</div><div><strong>COURT<span>PICKS</span></strong><small>NBA PICKS & ANALYTICS</small></div></div>
+ <div class="nav-caption">MENU</div>
+ <nav id="nav">
+  <button class="nav-link active" data-page="home"><span>▦</span> Overview</button>
+  <button class="nav-link" data-page="picks"><span>◎</span> Today's Picks <i>NEW</i></button>
+  <button class="nav-link" data-page="props"><span>♟</span> Player Props</button>
+  <button class="nav-link" data-page="parlay"><span>⌁</span> Parlay Builder</button>
+  <button class="nav-link" data-page="matchups"><span>⇄</span> Matchups</button>
+  <button class="nav-link" data-page="tracker"><span>◷</span> Pick Tracker</button>
+  <button class="nav-link" data-page="research"><span>▤</span> Hit Rate Research</button>
+ </nav>
+ <div class="sidebar-note"><div class="pulse"></div><b>DATA STATUS</b><strong>DEMO / NOT CONNECTED</strong><p>Live odds, schedules and verified player logs are not connected yet.</p></div>
+ <div class="side-foot">COURTPICKS <span>·</span> BETA</div>
+</aside>
+<main class="main">
+<header class="topbar"><div><div class="crumb">NBA INTELLIGENCE / <span id="crumb">OVERVIEW</span></div><h1 id="heading">OVERVIEW</h1></div><div class="top-right"><div class="date" id="date"></div><div class="user-badge">CP</div></div></header>
+<section class="page active" id="home">
+ <div class="hero"><div class="hero-copy"><div class="kicker">THE EDGE IS IN THE DETAILS</div><h2>READ THE GAME.<br><em>MAKE YOUR PICK.</em></h2><p>Research player performance, compare matchups, and build smarter NBA picks with data—not guesses.</p><button class="cta" data-go="picks">EXPLORE PICKS <b>→</b></button></div><div class="hero-graphic"><div class="ring ring1"></div><div class="ring ring2"></div><div class="ball">🏀</div><div class="graphic-label">COURT<br><b>VISION</b></div></div></div>
+ <div class="section-title"><div><small>YOUR DAILY WORKSPACE</small><h2>Dashboard</h2></div><span class="status">DEMO DATA</span></div>
+ <div class="metric-grid">
+  <article class="metric"><small>AVAILABLE PICKS</small><b>—</b><span>Awaiting verified feed</span></article>
+  <article class="metric"><small>GAMES TODAY</small><b>—</b><span>Schedule not connected</span></article>
+  <article class="metric"><small>TRACKED PICKS</small><b>0</b><span>Your pick history</span></article>
+  <article class="metric"><small>MODEL STATUS</small><b class="amber">STANDBY</b><span>No predictions generated</span></article>
+ </div>
+ <div class="content-grid">
+  <article class="panel"><div class="panel-head"><div><small>QUICK ACCESS</small><h3>Build your research</h3></div><span class="tiny-tag">TOOLS</span></div><div class="quick-grid">
+   <button class="quick-card" data-go="props"><b>♟</b><strong>Player Props</strong><small>Points · Rebounds · Assists</small><span>OPEN →</span></button>
+   <button class="quick-card" data-go="parlay"><b>⌁</b><strong>Parlay Builder</strong><small>Combine and review picks</small><span>OPEN →</span></button>
+   <button class="quick-card" data-go="research"><b>▤</b><strong>Hit Rate Research</strong><small>Last 5 · 10 · 20 games</small><span>OPEN →</span></button>
+   <button class="quick-card" data-go="tracker"><b>◷</b><strong>Pick Tracker</strong><small>Record results over time</small><span>OPEN →</span></button>
+  </div></article>
+  <article class="panel"><div class="panel-head"><div><small>GAME CENTER</small><h3>Today's NBA slate</h3></div><span class="tiny-tag">LIVE FEED OFF</span></div><div class="empty"><div>🏀</div><b>No verified games loaded</b><p>Connect a reliable NBA schedule source to display actual matchups and Philippine tip-off times.</p></div></article>
+ </div>
+ <div class="disclaimer">COURTPICKS is an independent sports research tool. No pick or statistical trend guarantees an outcome. Check data freshness before making decisions.</div>
+</section>
+<section class="page" id="picks">
+ <div class="section-title"><div><small>DAILY SHORTLIST</small><h2>Today's Picks</h2></div><span class="status">AWAITING LIVE DATA</span></div>
+ <div class="notice"><b>Live picks are not available yet.</b><p>This page will only show recommendations after verified schedules, player data and market lines are connected. No invented picks or odds are displayed.</p></div>
+ <div class="panel"><div class="panel-head"><div><small>PICK CATEGORIES</small><h3>What you'll find here</h3></div></div><div class="category-grid"><div><b>PLAYER PROPS</b><p>Points, rebounds, assists, threes and PRA.</p></div><div><b>TEAM MARKETS</b><p>Moneyline, spread and game totals.</p></div><div><b>RESEARCH NOTES</b><p>Recent form, matchup context and data timestamps.</p></div></div></div>
+</section>
+<section class="page" id="props">
+ <div class="section-title"><div><small>PLAYER MARKET RESEARCH</small><h2>Player Props</h2></div><span class="status">DATA NOT CONNECTED</span></div>
+ <div class="filter-row"><label>PLAYER<input placeholder="Search player" disabled></label><label>MARKET<select disabled><option>Choose market</option><option>Points</option><option>Rebounds</option><option>Assists</option><option>PRA</option></select></label><label>LINE<input placeholder="e.g. 25.5" disabled></label><button class="disabled-btn" disabled>ANALYZE PROP</button></div>
+ <div class="notice"><b>Player prop analysis is waiting for verified game logs and market lines.</b><p>Once connected, this section will compare the line against recent performance, season averages, opponent context and sample size.</p></div>
+</section>
+<section class="page" id="parlay">
+ <div class="section-title"><div><small>COMBINE YOUR SELECTIONS</small><h2>Parlay Builder</h2></div><span class="status">BUILDER PREVIEW</span></div>
+ <div class="parlay-layout"><div class="panel"><div class="panel-head"><div><small>YOUR SELECTIONS</small><h3>Parlay slip</h3></div><button class="text-btn" id="clear-slip">CLEAR ALL</button></div><div id="slip" class="slip-empty"><div>＋</div><b>Your slip is empty</b><p>Add picks here after live markets are connected.</p></div><div class="stake-row"><label>Illustrative stake<input id="stake" type="number" min="0" step="1" value="100" disabled></label><div><small>COMBINED ODDS</small><b>—</b></div><div><small>EST. RETURN</small><b>—</b></div></div><button class="disabled-btn full" disabled>CALCULATE PARLAY</button></div><aside class="panel explainer"><small>HOW IT WORKS</small><h3>Build with context.</h3><ol><li>Select available player props or team markets.</li><li>Review each leg's recent hit rate and matchup notes.</li><li>Check combined odds and correlation warnings.</li><li>Save the slip to your personal tracker.</li></ol><p class="muted">This is a research planner, not a sportsbook. No wagers are placed here.</p></aside></div>
+</section>
+<section class="page" id="matchups">
+ <div class="section-title"><div><small>GAME-BY-GAME BREAKDOWN</small><h2>Matchups</h2></div><span class="status">SCHEDULE OFFLINE</span></div>
+ <div class="notice"><b>No verified matchup schedule loaded.</b><p>Matchups will appear here with home/away teams, start time in Asia/Manila, team form and player-vs-opponent context when a data source is configured.</p></div>
+</section>
+<section class="page" id="tracker">
+ <div class="section-title"><div><small>PERFORMANCE HISTORY</small><h2>Pick Tracker</h2></div><span class="status">0 SAVED</span></div>
+ <div class="panel"><div class="panel-head"><div><small>YOUR RECORD</small><h3>Track every selection</h3></div></div><div class="record-grid"><div><small>WINS</small><b>0</b></div><div><small>LOSSES</small><b>0</b></div><div><small>PUSHES</small><b>0</b></div><div><small>HIT RATE</small><b>—</b></div></div><div class="empty"><div>◷</div><b>No picks tracked yet</b><p>Saved selections and settled outcomes will be listed here. This starter does not store data between devices.</p></div></div>
+</section>
+<section class="page" id="research">
+ <div class="section-title"><div><small>HISTORICAL PERFORMANCE</small><h2>Hit Rate Research</h2></div><span class="status">GAME LOGS OFFLINE</span></div>
+ <div class="filter-row"><label>PLAYER<input placeholder="Search player" disabled></label><label>STAT<select disabled><option>Points</option><option>Rebounds</option><option>Assists</option><option>PRA</option></select></label><label>LINE<input placeholder="e.g. 24.5" disabled></label><label>WINDOW<select disabled><option>Last 10</option><option>Last 5</option><option>Last 20</option></select></label></div>
+ <div class="notice"><b>Hit rates will be calculated from actual game logs.</b><p>We will show games over the line, hit percentage, average, median and game-by-game results. No sample percentages will be passed off as real.</p></div>
+</section>
+<footer>© COURTPICKS <span>·</span> NBA PICKS & ANALYTICS <span>·</span> INDEPENDENT RESEARCH PLATFORM</footer>
+</main></div><script src="app.js"></script></body></html>
