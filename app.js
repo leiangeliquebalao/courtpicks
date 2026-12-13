@@ -145,7 +145,7 @@ function ensureDateControls() {
     const control=document.createElement("div");control.id=item.id;control.innerHTML=dateControlHTML();
     item.area.parentNode.insertBefore(control,item.area);
   });
-  $$(".cp-date-input").forEach(input=>input.value=selectedDate);
+  $$$(".cp-date-input").forEach(input=>input.value=selectedDate);
 }
 async function fetchGamesForDate(dateKey) {
   const keys=[shiftDate(dateKey,-1),dateKey,shiftDate(dateKey,1)];
@@ -203,7 +203,7 @@ function setScheduleDate(value) {
   const parsed=new Date(value+"T12:00:00Z");
   if(!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10)!==value)return;
   selectedDate=value;
-  $(".cp-date-input").forEach(input=>input.value=value);
+  $$(".cp-date-input").forEach(input=>input.value=value);
   renderBestPicks();
   renderAutoTrends();
   loadSelectedDate();
@@ -681,7 +681,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   ensureDateControls();
   renderBestPicks();
   renderAutoTrends();
-  $(".cp-date-input").forEach(input=>input.value=selectedDate);
+  $$(".cp-date-input").forEach(input=>input.value=selectedDate);
   document.addEventListener("change",event=>{if(event.target.matches(".cp-date-input"))setScheduleDate(event.target.value);});
   document.addEventListener("click",event=>{
     const step=event.target.closest("[data-cp-date-step]");
