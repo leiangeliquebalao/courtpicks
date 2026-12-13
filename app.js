@@ -402,7 +402,7 @@ function ensureResearchPanels() {
   if(!$("#cp-research-tools") && $("#props")) {
     const panel=document.createElement("article");panel.className="panel cp-extra";panel.id="cp-research-tools";
     panel.innerHTML='<div class="panel-head"><div><small>LIVE PLAYER GAME LOGS</small><h3>Analyze a real player prop</h3></div><span class="tiny-tag">ESPN DATA</span></div>' +
-      '<div class="cp-form"><label>TEAM<select id="cp-team"><option value="">Loading NBA teams…</option></select></label><label>PLAYER<select id="cp-player-select" disabled><option value="">Choose team first</option></select></label><label>STAT / MARKET<select id="cp-market"><option value="points">Points</option><option value="rebounds">Rebounds</option><option value="assists">Assists</option><option value="threes">3-pointers made</option><option value="pra">PRA</option></select></label><label>PROP LINE<input id="cp-line" type="number" step="0.5" min="0" placeholder="e.g. 24.5"></label><label>GAME SAMPLE<select id="cp-window"><option value="5">Last 5 games</option><option value="10">Last 10 games</option><option value="20" selected>Last 20 games</option></select></label></div>' +
+      '<div class="cp-form"><label>TEAM<select id="cp-team"><option value="">Loading NBA teams…</option></select></label><label>SEARCH PLAYER<input id="cp-player-search" type="search" placeholder="Type player name…" disabled></label><label>PLAYER<select id="cp-player-select" disabled><option value="">Choose team first</option></select></label><label>STAT / MARKET<select id="cp-market"><option value="points">Points</option><option value="rebounds">Rebounds</option><option value="assists">Assists</option><option value="threes">3-pointers made</option><option value="pra">PRA</option></select></label><label>PROP LINE<input id="cp-line" type="number" step="0.5" min="0" placeholder="e.g. 24.5"></label><label>GAME SAMPLE<select id="cp-window"><option value="5">Last 5 games</option><option value="10">Last 10 games</option><option value="20" selected>Last 20 games</option></select></label></div>' +
       '<div class="cp-actions"><button class="cta" id="cp-load-player" type="button">LOAD PLAYER GAME LOG</button><button class="cp-secondary" id="cp-analyze" type="button" disabled>ANALYZE PROP</button><button class="cp-secondary" id="cp-add" type="button" disabled>ADD TO SLIP & TRACK</button></div>' +
       '<div id="cp-analysis" aria-live="polite"><p class="cp-hint">Choose a team and player, load the available ESPN game log, then enter a market line.</p></div>';
     $("#props").appendChild(panel);
@@ -458,6 +458,13 @@ async function loadTeams() {
     console.warn("CourtPicks teams:",error);
   }
 }
+function renderRosterOptions(query="") {
+  const select=$("#cp-player-select");if(!select)return;
+  const normalized=query.trim().toLowerCase();
+  const visible=rosterPlayers.filter(player=>player.name.toLowerCase().includes(normalized));
+  select.innerHTML='<option value="">'+(visible.length?"Select player":"No matching players")+'</option>'+visible.map(player=>'<option value="'+escapeHTML(player.id)+'">'+escapeHTML(player.name)+(player.position?" · "+escapeHTML(player.position):"")+'</option>').join("");
+  select.disabled=!visible.length;
+}
 async function loadRoster() {
   const teamId=$("#cp-team")?.value,select=$("#cp-player-select");
   if(!teamId||!select)return;
@@ -468,8 +475,8 @@ async function loadRoster() {
     const data=await getJSON(ESPN_API+"/teams/"+encodeURIComponent(teamId)+"/roster");
     rosterPlayers=findPlayers(data);
     if(!rosterPlayers.length)throw new Error("Roster did not contain players");
-    select.innerHTML='<option value="">Select player</option>'+rosterPlayers.map(player=>'<option value="'+escapeHTML(player.id)+'">'+escapeHTML(player.name)+(player.position?" · "+escapeHTML(player.position):"")+'</option>').join("");
-    select.disabled=false;
+    const search=$("#cp-player-search");if(search){search.disabled=false;search.value="";}
+    renderRosterOptions();
     $("#cp-analysis").innerHTML='<p class="cp-hint">Select a player, then load their game log.</p>';
   } catch(error) {
     select.innerHTML='<option value="">Roster unavailable</option>';
@@ -632,6 +639,7 @@ function addResearchStyles() {
 function setupResearchEvents() {
   $("#cp-scan-trends")?.addEventListener("click",scanSlateTrends);
   $("#cp-team")?.addEventListener("change",loadRoster);
+  $("#cp-player-search")?.addEventListener("input",event=>{renderRosterOptions(event.target.value);selectedPlayer=null;playerLogs=[];analyzedPick=null;if($("#cp-analyze"))$("#cp-analyze").disabled=true;if($("#cp-add"))$("#cp-add").disabled=true;});
   $("#cp-player-select")?.addEventListener("change",()=>{
     selectedPlayer=null;playerLogs=[];analyzedPick=null;
     $("#cp-analyze").disabled=true;$("#cp-add").disabled=true;
