@@ -3,3 +3,61 @@
 .cp-stats-wide{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:950px){.cp-stats-wide{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:680px){.cp-stats-wide{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Readability pass: restore comfortable typography throughout the dashboard */
+body{font-size:14px}
+.nav-caption{font-size:11px}
+.nav-link{font-size:13px}
+.sidebar-note{font-size:11px}
+.sidebar-note strong{font-size:11px}
+.crumb{font-size:11px}
+.date{font-size:12px}
+.kicker,.section-title small,.panel-head small{font-size:11px}
+.hero p{font-size:13px}
+.cta{font-size:11px}
+.metric small,.record-grid small{font-size:10px}
+.metric span{font-size:11px}
+.quick-card strong{font-size:13px}
+.quick-card small{font-size:11px}
+.empty b{font-size:14px}
+.empty p,.disclaimer,.muted{font-size:11px}
+.notice b{font-size:14px}
+.notice p,.category-grid p{font-size:12px}
+.category-grid b{font-size:11px}
+.filter-row label,.stake-row label{font-size:10px}
+.filter-row input,.filter-row select,.stake-row input{font-size:12px}
+.disabled-btn{font-size:10px}
+.text-btn{font-size:10px}
+.slip-empty b{font-size:13px}
+.slip-empty p{font-size:11px}
+.stake-row>div small{font-size:10px}
+.explainer ol{font-size:12px}
+footer{font-size:10px}
+.cp-date-control label{font-size:11px!important}
+.cp-date-input{font-size:13px!important;padding:7px 9px!important}
+.cp-date-step{font-size:17px!important;padding:5px 10px!important}
+.cp-date-today{font-size:11px!important;padding:6px 10px!important}
+.cp-game-top,.cp-game-bottom{font-size:12px!important}
+.cp-team-info strong{font-size:14px!important}
+.cp-team-info small{font-size:12px!important}
+.cp-score{font-size:19px!important}
+.cp-status{font-size:10px!important}
+.cp-form label{font-size:12px!important}
+.cp-form input,.cp-form select,.cp-leg select{font-size:13px!important;padding:10px!important}
+.cp-actions button,.cp-secondary{font-size:11px!important}
+.cp-hint{font-size:13px!important;line-height:1.7!important}
+.cp-stats small{font-size:11px!important}
+.cp-stats b{font-size:23px!important}
+.cp-leg b{font-size:13px!important}
+.cp-leg small{font-size:12px!important}
+.cp-remove{font-size:11px!important}
+@media(max-width:680px){
+ .nav-link{font-size:12px}
+ .hero p{font-size:12px}
+ .cp-game-card{padding:12px!important}
+ .cp-game-top,.cp-game-bottom{font-size:11px!important}
+ .cp-team-info strong{font-size:13px!important}
+ .cp-team-info small{font-size:11px!important}
+ .cp-score{font-size:18px!important}
+}
