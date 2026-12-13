@@ -694,3 +694,36 @@ cpFlattenGamelog=function(payload){
  extra.forEach((row,i)=>merged.set(String(row.eventId||row.id||row.gameDate||("extra-"+i)),row));
  return [...merged.values()];
 };
+
+
+// Sync the Picks page with the same games shown on Overview and Matchups.
+let cpScheduleCache=[];
+function displayGames(events){
+ cpScheduleCache=events||[];
+ const areas=prepareGameAreas();
+ const html=cpScheduleCache.length?cpScheduleCache.map(createGameCard).join(""):'<div class="cp-empty">No NBA games scheduled for this Philippine date.</div>';
+ if(areas.home)areas.home.innerHTML=html;
+ if(areas.matchups)areas.matchups.innerHTML=html;
+ updateGameDateLabel(cpScheduleCache);
+ updateGameCount(cpScheduleCache.length);
+ const empty=$("#home .content-grid .panel:last-child .empty");if(empty)empty.remove();
+ const notice=$("#matchups .notice");if(notice)notice.remove();
+ const badge=$(".sidebar-note strong");if(badge)badge.textContent="SCHEDULE CONNECTED";
+ const note=$(".sidebar-note p");if(note)note.textContent="NBA schedule and tip-off times are displayed in Philippine Time (Asia/Manila).";
+}
+function updateGameCount(count){
+ ["#games-today","#gamesToday","#today-games-count","[data-games-count]"].forEach(selector=>document.querySelectorAll(selector).forEach(el=>el.textContent=String(count)));
+ const metric=$("#home .metric-grid .metric:nth-child(2)");
+ if(metric){const value=metric.querySelector("b"),note=metric.querySelector("span");if(value)value.textContent=String(count);if(note)note.textContent="Games on the Philippine calendar date";}
+ const picks=$("#picks-games");
+ if(picks)picks.innerHTML=cpScheduleCache.length?cpScheduleCache.map(createGameCard).join(""):'<div class="cp-empty">No games listed for this Philippine date.</div>';
+}
+document.addEventListener("DOMContentLoaded",()=>{
+ const picks=$("#picks");
+ if(picks&&!$("#picks-games")){
+  const section=document.createElement("article");section.className="panel cp-extra";
+  section.innerHTML='<div class="panel-head"><div><small>NBA SLATE · PHILIPPINE TIME</small><h3>Today’s games</h3></div><span class="tiny-tag">ESPN</span></div><div id="picks-games"></div>';
+  picks.prepend(section);
+ }
+ if(cpScheduleCache.length)updateGameCount(cpScheduleCache.length);
+});
